@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+    <meta charset="utf-8">
+    <title>{{ panelName }}</title>
+    <style>
+        html, body { margin: 0; padding: 0; }
+        body { font-family: "Noto Sans", sans-serif; font-size: 9pt; color: #000; }
+        .sheet { width: {{ widthMm }}mm; height: {{ heightMm }}mm; overflow: hidden; }
+        .sheet.break { break-after: page; page-break-after: always; }
+        .sheet img { display: block; width: 100%; height: 100%; object-fit: contain; }
+        h1 { font-size: 14pt; margin: 0 0 4mm; }
+        h2 { font-size: 11pt; margin: 6mm 0 2mm; break-after: avoid; }
+        table { width: 100%; border-collapse: collapse; }
+        tr { break-inside: avoid; }
+        td { border: 0.2mm solid #888; padding: 0.8mm 1.5mm; vertical-align: top; overflow-wrap: anywhere; }
+    </style>
+</head>
+<body>
+{% set hasTable = table.title is not same as('') or table.sections|length > 0 %}
+<div class="sheet{{ hasTable ? ' break' : '' }}"><img src="schematic.svg" alt=""></div>
+{% if hasTable %}
+    {% if table.title is not same as('') %}<h1>{{ table.title }}</h1>{% endif %}
+    {% for section in table.sections %}
+        {% if section.heading is not same as('') %}<h2>{{ section.heading }}</h2>{% endif %}
+        <table>
+            {% for row in section.rows %}
+                <tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+            {% endfor %}
+        </table>
+    {% endfor %}
+{% endif %}
+</body>
+</html>

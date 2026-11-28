@@ -23,9 +23,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Violation::class)]
 final class ViolationCodesTest extends TestCase
 {
-    /** Codes the content validator never emits: name normalizer, constraint mapper, denormalizer, JSON objects where a list is required (ContentValidationTest), or the stored-vs-submitted layout version (PanelService, LayoutVersionAndLoadTest). */
+    /** Codes the content validator never emits: name normalizer, constraint mapper, denormalizer, JSON objects where a list is required (ContentValidationTest), or the stored-vs-submitted layout version (PanelService, LayoutVersionAndLoadTest), or the PDF export (`pdf.*`: SvgSanitizer and PanelPdfExporter, see PdfViolationCodesTest and ExportPdfTest). */
     private const array OUTSIDE_THE_VALIDATOR = [
-        'layout_version.downgrade', 'value.blank', 'value.required', 'value.invalid_type', 'value.invalid', 'value.too_short', 'value.not_a_list',
+        'layout_version.downgrade', 'pdf.layout_outdated', 'pdf.svg_invalid', 'pdf.svg_too_large', 'value.blank', 'value.required', 'value.invalid_type', 'value.invalid', 'value.too_short', 'value.not_a_list',
         'email.invalid', 'email.already_registered', 'password.too_weak',
         'name.invalid_encoding', 'name.blank', 'name.surrounding_whitespace', 'name.control_characters', 'name.too_long',
     ];

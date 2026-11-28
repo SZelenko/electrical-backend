@@ -1,0 +1,15 @@
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+    name: {{.Values.serviceName}}-body-limit
+spec:
+    buffering:
+        maxRequestBodyBytes: 6291456
+---
+apiVersion: traefik.io/v1alpha1
+kind: ServersTransport
+metadata:
+    name: {{.Values.serviceName}}
+spec:
+    forwardingTimeouts:
+        responseHeaderTimeout: 70s

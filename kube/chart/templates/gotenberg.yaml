@@ -1,0 +1,96 @@
+{{- if .Values.gotenberg.enabled }}
+{{- $image := .Values.gotenberg.image }}
+{{- if .Values.gotenberg.digest }}
+{{- $image = printf "%s@%s" .Values.gotenberg.image .Values.gotenberg.digest }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    name: {{.Values.serviceName}}-gotenberg
+spec:
+    replicas: 1
+    selector:
+        matchLabels:
+            app: {{.Values.serviceName}}-gotenberg
+    template:
+        metadata:
+            labels:
+                app: {{.Values.serviceName}}-gotenberg
+        spec:
+            automountServiceAccountToken: false
+            securityContext:
+                runAsNonRoot: true
+                runAsUser: 1001
+                runAsGroup: 1001
+                seccompProfile:
+                    type: RuntimeDefault
+            containers:
+                - name: gotenberg
+                  image: {{ $image | quote }}
+                  imagePullPolicy: IfNotPresent
+                  args:
+                      - gotenberg
+                      - --api-port={{.Values.gotenberg.port}}
+                      - --api-timeout={{.Values.gotenberg.apiTimeout}}
+                      - --log-level=warn
+                      - --chromium-max-concurrency={{.Values.gotenberg.chromiumMaxConcurrency}}
+                      - '--chromium-deny-list=^file:(?!//\/tmp/).*'
+                      - '--chromium-deny-list=^https?:.*'
+                      - '--chromium-deny-list=^wss?:.*'
+                      - '--chromium-deny-list=^ftp:.*'
+                      - --chromium-disable-javascript
+                      - --chromium-max-queue-size=4
+                      - --api-disable-download-from
+                      - --webhook-disable
+                      - --pdfengines-disable-routes
+                  ports:
+                      - name: http
+                        containerPort: {{.Values.gotenberg.port}}
+                  livenessProbe:
+                      httpGet:
+                          path: /health
+                          port: http
+                      initialDelaySeconds: 10
+                      periodSeconds: 30
+                      failureThreshold: 3
+                  readinessProbe:
+                      httpGet:
+                          path: /health
+                          port: http
+                      initialDelaySeconds: 3
+                      periodSeconds: 10
+                      failureThreshold: 3
+                  resources:
+                      {{- toYaml .Values.gotenberg.resources | nindent 22 }}
+                  securityContext:
+                      allowPrivilegeEscalation: false
+                      readOnlyRootFilesystem: true
+                      capabilities:
+                          drop:
+                              - ALL
+                  volumeMounts:
+                      - name: tmp
+                        mountPath: /tmp
+                      - name: home
+                        mountPath: /home/gotenberg
+            volumes:
+                - name: tmp
+                  emptyDir:
+                      sizeLimit: 512Mi
+                - name: home
+                  emptyDir:
+                      sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+    name: {{.Values.serviceName}}-gotenberg
+spec:
+    type: ClusterIP
+    ports:
+        - name: http
+          port: {{.Values.gotenberg.port}}
+          targetPort: http
+    selector:
+        app: {{.Values.serviceName}}-gotenberg
+{{- end }}

@@ -9,6 +9,10 @@
   value: {{.Values.corsAllowOrigin | quote}}
 - name: TRUSTED_PROXIES
   value: {{.Values.trustedProxies | quote}}
+{{- if .Values.gotenberg.enabled }}
+- name: GOTENBERG_URL
+  value: {{ printf "http://%s-gotenberg:%v" .Values.serviceName .Values.gotenberg.port | quote }}
+{{- end }}
 {{- if .Values.jwtSecretName }}
 - name: JWT_PASSPHRASE
   valueFrom:

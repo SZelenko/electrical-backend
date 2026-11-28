@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head><meta charset="utf-8"><title></title></head>
+<body style="margin: 0; padding: 0;">
+<div style="box-sizing: border-box; width: 100%; padding: 0 {{ marginMm }}mm; display: flex; justify-content: space-between; font-family: 'Noto Sans', sans-serif; font-size: 8px; color: #333;">
+    <span>{{ panelName }} &middot; {{ date }}{% if shortCircuits > 0 %} &middot; <span style="color: #c00000;">{{ labels.shortCircuits }}: {{ shortCircuits }}</span>{% endif %}</span>
+    <span>{{ labels.page }} <span class="pageNumber"></span> {{ labels.of }} <span class="totalPages"></span></span>
+</div>
+</body>
+</html>

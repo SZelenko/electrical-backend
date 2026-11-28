@@ -22,6 +22,7 @@ fi
 
 COPY kube/php/php.ini /usr/local/etc/php/conf.d/10-common.ini
 COPY kube/php/php-fpm.ini /usr/local/etc/php/conf.d/20-fpm.ini
+COPY kube/php/php-fpm-pool.conf /usr/local/etc/php-fpm.d/zz-electrical.conf
 
 RUN mkdir -p /usr/local/etc/php/cli-conf.d
 COPY kube/php/php-cli.ini /usr/local/etc/php/cli-conf.d/20-cli.ini

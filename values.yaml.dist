@@ -21,5 +21,21 @@ postgres:
 jwtSecretName: electrical-api-jwt
 otpSecretName: electrical-api-secrets
 
+# PDF renderer (Gotenberg): ClusterIP only, reachable from the API pods only (NetworkPolicy)
+gotenberg:
+    enabled: true
+    image: gotenberg/gotenberg:8.38.1-chromium # pinned tag, pulled from Docker Hub
+    digest: '' # optional sha256:... image digest, appended as image@digest when set
+    port: 3000
+    apiTimeout: 30s
+    chromiumMaxConcurrency: 2
+    resources:
+        requests:
+            cpu: 100m
+            memory: 256Mi
+        limits:
+            cpu: "1"
+            memory: 768Mi
+
 # Repo shared/ directory (fixtures), mounted read-only at /var/www/shared
 sharedHostPath: /media/Data/own/electrical/shared

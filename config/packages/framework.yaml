@@ -7,6 +7,8 @@ framework:
     # Note that the session will be started ONLY if you read or write from it.
     session: false
 
+    http_client: true
+
     #esi: true
     #fragments: true
 

@@ -70,3 +70,8 @@ framework:
             lock_factory: lock.factory
             limit: 300
             interval: '1 minute'
+        panel_pdf_user:
+            policy: sliding_window
+            lock_factory: lock.factory
+            limit: 10
+            interval: '1 minute'
