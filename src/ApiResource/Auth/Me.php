@@ -7,13 +7,16 @@ namespace App\ApiResource\Auth;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\Patch;
+use ApiPlatform\Metadata\Put;
 use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\Entity\User;
 use App\State\Auth\MeProvider;
+use App\State\Auth\UpdateLocaleProcessor;
 use App\State\Auth\UpdateTwoFactorProcessor;
 
 #[ApiResource(
     shortName: 'Me',
+    normalizationContext: ['skip_null_values' => false],
     operations: [
         new Get(
             uriTemplate: '/me',
@@ -35,6 +38,19 @@ use App\State\Auth\UpdateTwoFactorProcessor;
                 summary: 'Enables or disables two-factor authentication; requires the current password.',
             ),
         ),
+        new Put(
+            uriTemplate: '/me/locale',
+            formats: ['json'],
+            security: "is_granted('ROLE_USER')",
+            input: LocaleSettings::class,
+            collectDenormalizationErrors: true,
+            read: false,
+            processor: UpdateLocaleProcessor::class,
+            openapi: new OpenApiOperation(
+                tags: ['Me'],
+                summary: 'Sets the interface language of the current user (`uk` or `en`).',
+            ),
+        ),
     ],
 )]
 final class Me
@@ -44,10 +60,11 @@ final class Me
         public string $email,
         public bool $emailVerified,
         public bool $twoFactorEnabled,
+        public ?string $locale,
     ) {}
 
     public static function fromUser(User $user): self
     {
-        return new self($user->id->toRfc4122(), $user->email, $user->isEmailVerified, $user->twoFactorEnabled);
+        return new self($user->id->toRfc4122(), $user->email, $user->isEmailVerified, $user->twoFactorEnabled, $user->locale?->value);
     }
 }

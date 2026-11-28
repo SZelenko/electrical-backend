@@ -16,10 +16,11 @@ final class ValidationRun
     /** @var array<string, true> */
     private array $claimedIds = [];
 
-    public function add(string $path, string $message, ?string $id = null): void
+    /** @param array<string, scalar> $parameters */
+    public function add(string $path, string $code, string $message, array $parameters = [], ?string $id = null): void
     {
         if (\count($this->violations) < self::MAX_VIOLATIONS) {
-            $this->violations[] = new Violation($path, $message, $id);
+            $this->violations[] = new Violation($path, $code, $message, $parameters, $id);
         }
     }
 
@@ -27,12 +28,12 @@ final class ValidationRun
     public function claimId(string $id, string $path): void
     {
         if (1 !== preg_match(self::UUID_PATTERN, $id)) {
-            $this->add($path, 'Must be a lowercase RFC 4122 UUID.');
+            $this->add($path, 'id.invalid', 'Must be a lowercase RFC 4122 UUID.');
 
             return;
         }
         if (isset($this->claimedIds[$id])) {
-            $this->add($path, 'Duplicate id within the payload.', $id);
+            $this->add($path, 'id.duplicate', 'Duplicate id within the payload.', id: $id);
 
             return;
         }
@@ -42,7 +43,7 @@ final class ValidationRun
     public function intRange(int $value, int $min, int $max, string $path, ?string $id = null): bool
     {
         if ($value < $min || $value > $max) {
-            $this->add($path, \sprintf('Must be between %d and %d.', $min, $max), $id);
+            $this->add($path, 'value.out_of_range', \sprintf('Must be between %d and %d.', $min, $max), ['min' => $min, 'max' => $max], $id);
 
             return false;
         }
@@ -61,11 +62,13 @@ final class ValidationRun
     ): void {
         $rounded = Decimal::exact($value, $scale);
         if (null === $rounded) {
-            $this->add($path, \sprintf('Must have at most %d decimal places.', $scale), $id);
+            $this->add($path, 'value.too_many_decimals', \sprintf('Must have at most %d decimal places.', $scale), ['decimals' => $scale], $id);
         } elseif ($rounded < $min || ($minExclusive && $rounded <= $min) || $rounded > $max) {
             $this->add(
                 $path,
+                $minExclusive ? 'value.out_of_range_above_min' : 'value.out_of_range',
                 \sprintf('Must be %s %s and at most %s.', $minExclusive ? 'greater than' : 'at least', $min, $max),
+                ['min' => $min, 'max' => $max],
                 $id,
             );
         }
@@ -74,7 +77,7 @@ final class ValidationRun
     public function maxLength(string $value, int $max, string $path, ?string $id = null): void
     {
         if (mb_strlen($value) > $max) {
-            $this->add($path, \sprintf('Must be at most %d characters long.', $max), $id);
+            $this->add($path, 'value.too_long', \sprintf('Must be at most %d characters long.', $max), ['max' => $max], $id);
         }
     }
 

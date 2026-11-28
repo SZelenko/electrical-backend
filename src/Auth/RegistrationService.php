@@ -63,7 +63,7 @@ final readonly class RegistrationService
     private function emailTaken(string $email): ValidationException
     {
         return new ValidationException(new ConstraintViolationList([
-            new ConstraintViolation('This email is already registered.', null, [], null, 'email', $email),
+            new ConstraintViolation('This email is already registered.', null, [], null, 'email', $email, null, 'email.already_registered'),
         ]));
     }
 }

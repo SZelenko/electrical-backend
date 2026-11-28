@@ -46,27 +46,28 @@ final class PanelNameNormalizerTest extends TestCase
         self::assertSame($normalizer->normalize("Caf\u{00E9}")->key, $normalizer->normalize("CAFE\u{0301}")->key);
     }
 
-    /** @return iterable<string, array{string}> */
+    /** @return iterable<string, array{string, string, array<string, scalar>}> raw, expected code, expected parameters */
     public static function invalidNames(): iterable
     {
-        yield 'empty' => [''];
-        yield 'only spaces' => ['   '];
-        yield 'only tabs and newlines' => ["\t\n\r"];
-        yield '101 characters' => [str_repeat('x', 101)];
-        yield '101 two-byte code points' => [str_repeat('щ', 101)];
-        yield 'leading NBSP' => ["\u{00A0}Main"];
-        yield 'trailing NBSP' => ["Main\u{00A0}"];
-        yield 'only NBSP' => ["\u{00A0}"];
-        yield 'leading em space' => ["\u{2003}Main"];
-        yield 'trailing ideographic space' => ["Main\u{3000}"];
-        yield 'leading line separator' => ["\u{2028}Main"];
-        yield 'inner control character' => ["a\u{0001}b"];
-        yield 'inner newline' => ["a\nb"];
-        yield 'invalid UTF-8' => ["a\xFFb"];
+        yield 'empty' => ['', 'name.blank', []];
+        yield 'only spaces' => ['   ', 'name.blank', []];
+        yield 'only tabs and newlines' => ["\t\n\r", 'name.blank', []];
+        yield '101 characters' => [str_repeat('x', 101), 'name.too_long', ['max' => 100]];
+        yield '101 two-byte code points' => [str_repeat('щ', 101), 'name.too_long', ['max' => 100]];
+        yield 'leading NBSP' => ["\u{00A0}Main", 'name.surrounding_whitespace', []];
+        yield 'trailing NBSP' => ["Main\u{00A0}", 'name.surrounding_whitespace', []];
+        yield 'only NBSP' => ["\u{00A0}", 'name.surrounding_whitespace', []];
+        yield 'leading em space' => ["\u{2003}Main", 'name.surrounding_whitespace', []];
+        yield 'trailing ideographic space' => ["Main\u{3000}", 'name.surrounding_whitespace', []];
+        yield 'leading line separator' => ["\u{2028}Main", 'name.surrounding_whitespace', []];
+        yield 'inner control character' => ["a\u{0001}b", 'name.control_characters', []];
+        yield 'inner newline' => ["a\nb", 'name.control_characters', []];
+        yield 'invalid UTF-8' => ["a\xFFb", 'name.invalid_encoding', []];
     }
 
+    /** @param array<string, scalar> $parameters */
     #[DataProvider('invalidNames')]
-    public function testNormalizeError(string $raw): void
+    public function testNormalizeError(string $raw, string $code, array $parameters): void
     {
         try {
             new PanelNameNormalizer()->normalize($raw);
@@ -74,6 +75,9 @@ final class PanelNameNormalizerTest extends TestCase
         } catch (PanelValidationException $e) {
             self::assertCount(1, $e->violations);
             self::assertSame('name', $e->violations[0]->propertyPath);
+            self::assertSame($code, $e->violations[0]->code);
+            self::assertSame($parameters, $e->violations[0]->parameters);
+            self::assertNotSame('', $e->violations[0]->message);
         }
     }
 

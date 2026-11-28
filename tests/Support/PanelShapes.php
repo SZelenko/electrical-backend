@@ -24,7 +24,7 @@ namespace App\Tests\Support;
  * @phpstan-type PanelBody array{id: string, name: string, version: int, createdAt: string, updatedAt: string, deletedAt?: string|null, content: Content, shortCircuits: list<Group>}
  * @phpstan-type ListItem array{id: string, name: string, version: int, createdAt: string, updatedAt: string, deletedAt?: string|null}
  * @phpstan-type ListBody array{totalItems: int, member: list<array{id: string, name: string, version: int, createdAt: string, updatedAt: string, deletedAt?: string|null}>, view?: array<string, mixed>}
- * @phpstan-type Violation array{propertyPath: string, message: string, id?: string}
+ * @phpstan-type Violation array{propertyPath: string, code: string, message: string, parameters: array<string, scalar>, id?: string}
  */
 final class PanelShapes
 {

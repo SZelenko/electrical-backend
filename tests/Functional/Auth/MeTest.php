@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional\Auth;
 
 use App\Auth\AuthError;
+use App\Entity\UserLocale;
 use App\Tests\Factory\UserFactory;
 
 final class MeTest extends AuthApiTestCase
@@ -24,9 +25,20 @@ final class MeTest extends AuthApiTestCase
                 'email' => $user->email,
                 'emailVerified' => true,
                 'twoFactorEnabled' => false,
+                'locale' => null,
             ],
             $this->json($response),
         );
+    }
+
+    public function testGetMeReturnsStoredLocaleSuccess(): void
+    {
+        $user = UserFactory::new()->verified()->create();
+        $this->storeLocale($user, UserLocale::En);
+
+        $response = $this->api('GET', '/me', bearer: $this->bearerFor($user));
+
+        self::assertSame('en', $this->json($response)['locale']);
     }
 
     public function testGetMeWithoutTokenError(): void

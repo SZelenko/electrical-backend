@@ -52,7 +52,12 @@ final readonly class PanelProblemListener
     {
         $violations = [];
         foreach ($exception->violations as $violation) {
-            $item = ['propertyPath' => $violation->propertyPath, 'message' => $violation->message];
+            $item = [
+                'propertyPath' => $violation->propertyPath,
+                'code' => $violation->code,
+                'message' => $violation->message,
+                'parameters' => (object) $violation->parameters,
+            ];
             if (null !== $violation->id) {
                 $item['id'] = $violation->id;
             }

@@ -76,6 +76,84 @@ final class ContentValidationTest extends PanelApiTestCase
         self::assertSame(0, $this->countRows('din_rail', $panel['id']));
     }
 
+    /** @return iterable<string, array{string, string, string, array<string, scalar>}> invalid-case name, path, code, parameters */
+    public static function representativeCodes(): iterable
+    {
+        yield 'value' => ['rail width 0', 'content.railWidthModules', 'value.out_of_range', ['min' => 1, 'max' => 60]];
+        yield 'id' => ['duplicate rail id', 'content.rails[1].id', 'id.duplicate', []];
+        yield 'cables' => ['input cable with 5 wires', 'content.inputCables[0].wires', 'cable.wire_count', ['min' => 1, 'max' => 4]];
+        yield 'rail' => ['element does not fit the rail', 'content.rails[0].elements[1].offsetModules', 'rail.does_not_fit', []];
+        yield 'top row' => ['row blocks overlap', 'content.terminalRow[1].offsetModules', 'row.overlap', ['row' => 'top']];
+        yield 'bottom row' => ['bottom row blocks overlap', 'content.bottomTerminalRow[1].offsetModules', 'row.overlap', ['row' => 'bottom']];
+        yield 'row width' => ['row block wrong width (5 terminals on 2 modules)', 'content.terminalRow[0].widthModules', 'row.block_width_mismatch', ['expected' => 3]];
+        yield 'device' => ['5 poles on 1 module', 'content.rails[0].elements[0].poles', 'device.pole_count', ['max' => 4, 'perModule' => 4]];
+        yield 'ats' => ['ATS width 1', 'content.rails[0].elements[1].widthModules', 'ats.too_narrow', ['min' => 2]];
+        yield 'busbar' => ['busbar runs past the last item of the rail', 'content.rails[0].busbars[0].count', 'busbar.too_few', ['count' => 2]];
+        yield 'wire' => ['self-loop on a pole terminal', 'content.wires[0].end', 'wire.same_ends', []];
+        yield 'bends' => ['51 bends', 'content.wires[0].bends', 'bends.too_many_per_wire', ['max' => 50]];
+        yield 'endpoint' => ['unknown element id', 'content.wires[0].end', 'endpoint.element_unknown', []];
+        yield 'endpoint shape' => ['pole endpoint without side', 'content.wires[0].end', 'endpoint.shape', ['kind' => 'pole', 'fields' => 'elementId,poleIndex,side']];
+    }
+
+    /** @param array<string, scalar> $parameters */
+    #[DataProvider('representativeCodes')]
+    public function testRepresentativeViolationCodeError(string $caseName, string $path, string $code, array $parameters): void
+    {
+        $user = $this->createVerifiedUser();
+        $panel = $this->createPanel($user);
+        $cases = iterator_to_array(PanelContentCases::invalid());
+        [$content] = $cases[$caseName] ?? self::fail("Unknown invalid case \"$caseName\".");
+
+        $response = $this->putContent($user, $panel['id'], $content);
+
+        self::assertContains(['code' => $code, 'parameters' => $parameters], $this->violationCodesAt($response, $path));
+        self::assertSame(1, $this->panelRow($panel['id'])?->version);
+    }
+
+    public function testEmptyParametersAreAnObjectOnTheDenormalizationPathError(): void
+    {
+        $user = $this->createVerifiedUser();
+        $panel = $this->createPanel($user);
+
+        $response = $this->putContent($user, $panel['id'], B::with(B::sample(), ['wires.0.colour' => 'white']));
+
+        self::assertSame(422, $response->getStatusCode());
+        $raw = $response->getContent(false);
+        self::assertStringContainsString('"code":"value.invalid_type","parameters":{}', str_replace(' ', '', $raw));
+        self::assertStringNotContainsString('"parameters":[]', $raw);
+        self::assertStringNotContainsString('"hint"', $raw);
+        self::assertStringNotContainsString('App\\', $raw);
+    }
+
+    public function testViolationHasCodeParametersAndEnglishMessageError(): void
+    {
+        $user = $this->createVerifiedUser();
+        $panel = $this->createPanel($user);
+        $content = B::with(B::sample(), ['railWidthModules' => 0]);
+
+        $response = $this->putContent($user, $panel['id'], $content);
+
+        $violations = $this->violations($response);
+        self::assertSame('content.railWidthModules', $violations[0]['propertyPath']);
+        self::assertSame('value.out_of_range', $violations[0]['code']);
+        self::assertSame(['min' => 1, 'max' => 60], $violations[0]['parameters']);
+        self::assertSame('Must be between 1 and 60.', $violations[0]['message']);
+    }
+
+    public function testEmptyParametersAreAnObjectOnTheValidatorPathError(): void
+    {
+        $user = $this->createVerifiedUser();
+        $panel = $this->createPanel($user);
+        $cases = iterator_to_array(PanelContentCases::invalid());
+        [$content] = $cases['element overlaps element'];
+
+        $response = $this->putContent($user, $panel['id'], $content);
+
+        self::assertSame([['code' => 'rail.overlap', 'parameters' => []]], $this->violationCodesAt($response, 'content.rails[0].elements[1].offsetModules'));
+        self::assertStringContainsString('"code":"rail.overlap"', $response->getContent(false));
+        self::assertStringContainsString('"parameters":{}', $response->getContent(false));
+    }
+
     public function testSeveralViolationsAreReportedTogetherError(): void
     {
         $user = $this->createVerifiedUser();
@@ -215,6 +293,11 @@ final class ContentValidationTest extends PanelApiTestCase
 
         self::assertSame(422, $response->getStatusCode(), $response->getContent(false));
         self::assertContains($path, $this->violationPaths($response));
+        self::assertSame(
+            [['code' => 'value.invalid_type', 'parameters' => []]],
+            $this->violationCodesAt($response, $path),
+            'A malformed type, a bad enum value and a missing or null key are all value.invalid_type.',
+        );
         if (str_contains($path, 'widthModules')) {
             self::assertContains('This value should be of type int.', $this->violationMessages($response, $path));
         }
@@ -314,6 +397,7 @@ final class ContentValidationTest extends PanelApiTestCase
         self::assertContains($violationPath, array_column($violations, 'propertyPath'));
         $matching = array_filter($violations, static fn(array $v): bool => $v['propertyPath'] === $violationPath);
         self::assertSame('Must be a JSON array (list), not an object.', array_values($matching)[0]['message'] ?? null);
+        self::assertSame([['code' => 'value.not_a_list', 'parameters' => []]], $this->violationCodesAt($response, $violationPath));
         self::assertSame('validation_error', $this->json($response)['type']);
         self::assertSame(1, $this->panelRow($panel['id'])?->version);
     }

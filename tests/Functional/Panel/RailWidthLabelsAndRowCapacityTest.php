@@ -76,6 +76,8 @@ final class RailWidthLabelsAndRowCapacityTest extends PanelApiTestCase
 
         self::assertSame(['content.bottomTerminalRow[0].offsetModules'], array_column($violations, 'propertyPath'));
         self::assertSame('Does not fit within the bottom terminal row (rail width).', $violations[0]['message']);
+        self::assertSame('row.does_not_fit', $violations[0]['code']);
+        self::assertSame(['row' => 'bottom'], $violations[0]['parameters']);
         self::assertSame(2, $this->panelRow($panel['id'])?->version);
         self::assertSame(24, $this->sqlInt('SELECT rail_width_modules FROM panel WHERE id = ?', [$panel['id']]));
     }

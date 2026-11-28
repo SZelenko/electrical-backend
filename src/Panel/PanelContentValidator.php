@@ -99,9 +99,9 @@ final readonly class PanelContentValidator
         $inputs = \count($inputCables);
         if (self::isList($content->inputCables)) {
             if ($inputs < 1) {
-                $run->add('content.inputCables', 'At least one input cable is required.');
+                $run->add('content.inputCables', 'input_cables.required', 'At least one input cable is required.');
             } elseif ($inputs > self::MAX_INPUT_CABLES) {
-                $run->add('content.inputCables', \sprintf('At most %d input cables are allowed.', self::MAX_INPUT_CABLES));
+                $run->add('content.inputCables', 'input_cables.too_many', \sprintf('At most %d input cables are allowed.', self::MAX_INPUT_CABLES), ['max' => self::MAX_INPUT_CABLES]);
             }
         }
 
@@ -116,7 +116,7 @@ final readonly class PanelContentValidator
         }
 
         if (\count($outputCables) > self::MAX_OUTPUT_CABLES) {
-            $run->add('content.outputCables', \sprintf('At most %d output cables are allowed.', self::MAX_OUTPUT_CABLES));
+            $run->add('content.outputCables', 'output_cables.too_many', \sprintf('At most %d output cables are allowed.', self::MAX_OUTPUT_CABLES), ['max' => self::MAX_OUTPUT_CABLES]);
         }
 
         foreach ($outputCables as $i => $cable) {
@@ -135,13 +135,13 @@ final readonly class PanelContentValidator
     private function validateCableWires(ValidationRun $run, array $wires, string $path, array &$cableWires): void
     {
         if (!self::isList($wires)) {
-            $run->add("$path.wires", 'Must be a JSON array (list), not an object.');
+            $run->add("$path.wires", 'value.not_a_list', 'Must be a JSON array (list), not an object.');
 
             return;
         }
         $count = \count($wires);
         if ($count < 1 || $count > self::MAX_CABLE_WIRES) {
-            $run->add("$path.wires", \sprintf('A cable has 1 to %d wires.', self::MAX_CABLE_WIRES));
+            $run->add("$path.wires", 'cable.wire_count', \sprintf('A cable has 1 to %d wires.', self::MAX_CABLE_WIRES), ['min' => 1, 'max' => self::MAX_CABLE_WIRES]);
         }
         foreach ($wires as $j => $wire) {
             $run->claimId($wire->id, "$path.wires[$j].id");
@@ -166,7 +166,7 @@ final readonly class PanelContentValidator
     ): void {
         $row = $this->listOrViolation($run, $blocksDto, "content.$property");
         if (\count($row) > self::MAX_ROW_BLOCKS) {
-            $run->add("content.$property", \sprintf('At most %d terminal blocks are allowed in the %s terminal row.', self::MAX_ROW_BLOCKS, $rowName));
+            $run->add("content.$property", 'row.too_many_blocks', \sprintf('At most %d terminal blocks are allowed in the %s terminal row.', self::MAX_ROW_BLOCKS, $rowName), ['max' => self::MAX_ROW_BLOCKS, 'row' => $rowName]);
         }
 
         /** @var list<array{int, int, string, string}> $spans */
@@ -185,7 +185,9 @@ final readonly class PanelContentValidator
             if ($countOk && $block->widthModules >= 1 && $block->widthModules !== intdiv($block->terminalCount + 1, 2)) {
                 $run->add(
                     "$path.widthModules",
+                    'row.block_width_mismatch',
                     \sprintf('Must be %d (half of the terminal count, rounded up).', intdiv($block->terminalCount + 1, 2)),
+                    ['expected' => intdiv($block->terminalCount + 1, 2)],
                     $block->id,
                 );
             }
@@ -198,11 +200,13 @@ final readonly class PanelContentValidator
                 $block->offsetModules,
                 $block->widthModules,
                 $path,
+                'row.does_not_fit',
                 \sprintf('Does not fit within the %s terminal row (rail width).', $rowName),
+                ['row' => $rowName],
             );
         }
 
-        $this->checkOverlaps($run, $spans, \sprintf('Overlaps another block in the %s terminal row.', $rowName));
+        $this->checkOverlaps($run, $spans, 'row.overlap', \sprintf('Overlaps another block in the %s terminal row.', $rowName), ['row' => $rowName]);
     }
 
     /**
@@ -220,7 +224,7 @@ final readonly class PanelContentValidator
     ): void {
         $rails = $this->listOrViolation($run, $content->rails, 'content.rails');
         if (\count($rails) > self::MAX_RAILS) {
-            $run->add('content.rails', \sprintf('At most %d rails are allowed.', self::MAX_RAILS));
+            $run->add('content.rails', 'rails.too_many', \sprintf('At most %d rails are allowed.', self::MAX_RAILS), ['max' => self::MAX_RAILS]);
         }
 
         foreach ($rails as $i => $rail) {
@@ -239,17 +243,17 @@ final readonly class PanelContentValidator
                 $terminals[$element->id] = ElementKind::Ats === $element->kind
                     ? [self::ATS_INPUTS, self::ATS_OUTPUTS]
                     : [\count($element->poles ?? []), \count($element->poles ?? [])];
-                $geometryOk = $this->collectSpan($run, $spans, $limit, $element->id, $element->offsetModules, $element->widthModules, $itemPath, 'Does not fit within the rail width.') && $geometryOk;
+                $geometryOk = $this->collectSpan($run, $spans, $limit, $element->id, $element->offsetModules, $element->widthModules, $itemPath, 'rail.does_not_fit', 'Does not fit within the rail width.') && $geometryOk;
             }
             foreach ($this->listOrViolation($run, $rail->terminalBlocks, "$path.terminalBlocks") as $j => $block) {
                 $itemPath = "$path.terminalBlocks[$j]";
                 $run->claimId($block->id, "$itemPath.id");
                 $this->validateRailBlock($run, $block, $itemPath);
                 $blocks[$block->id] = [$block->terminalCount, false];
-                $geometryOk = $this->collectSpan($run, $spans, $limit, $block->id, $block->offsetModules, $block->widthModules, $itemPath, 'Does not fit within the rail width.') && $geometryOk;
+                $geometryOk = $this->collectSpan($run, $spans, $limit, $block->id, $block->offsetModules, $block->widthModules, $itemPath, 'rail.does_not_fit', 'Does not fit within the rail width.') && $geometryOk;
             }
 
-            $geometryOk = $this->checkOverlaps($run, $spans, 'Overlaps another item on the rail.') && $geometryOk;
+            $geometryOk = $this->checkOverlaps($run, $spans, 'rail.overlap', 'Overlaps another item on the rail.') && $geometryOk;
 
             $this->validateBusbars($run, $rail, $path, $geometryOk, $busbars);
         }
@@ -263,7 +267,7 @@ final readonly class PanelContentValidator
     {
         $list = $this->listOrViolation($run, $rail->busbars, "$path.busbars");
         if (\count($list) > self::MAX_BUSBARS_PER_RAIL) {
-            $run->add("$path.busbars", \sprintf('At most %d busbars per rail are allowed.', self::MAX_BUSBARS_PER_RAIL));
+            $run->add("$path.busbars", 'busbars.too_many', \sprintf('At most %d busbars per rail are allowed.', self::MAX_BUSBARS_PER_RAIL), ['max' => self::MAX_BUSBARS_PER_RAIL]);
 
             // Over the cap the payload is rejected anyway: skip every per-busbar check (and the id
             // registration) so the cost stays bounded. Wires referencing these busbars then also
@@ -289,12 +293,12 @@ final readonly class PanelContentValidator
 
             $anchor = $anchors[$busbar->firstElementId] ?? null;
             if (null === $anchor) {
-                $run->add("$busbarPath.firstElementId", 'Must refer to a device on the same rail.', $busbar->id);
+                $run->add("$busbarPath.firstElementId", 'busbar.anchor_missing', 'Must refer to a device on the same rail.', id: $busbar->id);
 
                 continue;
             }
             if (ElementKind::Device !== $anchor->kind) {
-                $run->add("$busbarPath.firstElementId", 'Must refer to a device, not an ATS.', $busbar->id);
+                $run->add("$busbarPath.firstElementId", 'busbar.anchor_not_device', 'Must refer to a device, not an ATS.', id: $busbar->id);
 
                 continue;
             }
@@ -305,14 +309,14 @@ final readonly class PanelContentValidator
             $coverage = BusbarCoverage::walk($items, $busbar);
             match ($coverage->reason) {
                 BusbarCoverageReason::None, BusbarCoverageReason::AnchorMissing => null,
-                BusbarCoverageReason::TooFew => $run->add("$busbarPath.count", \sprintf('Fewer than %d consecutive devices from the anchor to the rail end.', $busbar->count), $busbar->id),
-                BusbarCoverageReason::ForeignItem => $run->add("$busbarPath.count", 'The covered items must all be devices (an ATS or a terminal block is in the way).', $busbar->id),
-                BusbarCoverageReason::Gap => $run->add("$busbarPath.count", 'The covered devices must be adjacent (no free modules between them).', $busbar->id),
-                BusbarCoverageReason::MixedSides => $run->add($busbarPath, 'All covered devices must have the same sidesSwapped.', $busbar->id),
+                BusbarCoverageReason::TooFew => $run->add("$busbarPath.count", 'busbar.too_few', \sprintf('Fewer than %d consecutive devices from the anchor to the rail end.', $busbar->count), ['count' => $busbar->count], $busbar->id),
+                BusbarCoverageReason::ForeignItem => $run->add("$busbarPath.count", 'busbar.foreign_item', 'The covered items must all be devices (an ATS or a terminal block is in the way).', [], $busbar->id),
+                BusbarCoverageReason::Gap => $run->add("$busbarPath.count", 'busbar.gap', 'The covered devices must be adjacent (no free modules between them).', [], $busbar->id),
+                BusbarCoverageReason::MixedSides => $run->add($busbarPath, 'busbar.mixed_sides', 'All covered devices must have the same sidesSwapped.', [], $busbar->id),
             };
 
             if (array_any($coverage->devices, static fn(ElementDto $d): bool => isset($covered[$d->id]))) {
-                $run->add("$busbarPath.firstElementId", 'Covers a device that another busbar already covers.', $busbar->id);
+                $run->add("$busbarPath.firstElementId", 'busbar.already_covered', 'Covers a device that another busbar already covers.', id: $busbar->id);
             }
             foreach ($coverage->devices as $device) {
                 $covered[$device->id] = true;
@@ -327,40 +331,40 @@ final readonly class PanelContentValidator
 
         if (ElementKind::Ats === $element->kind) {
             if (null === $element->state) {
-                $run->add("$path.state", 'Required for an ATS.', $element->id);
+                $run->add("$path.state", 'ats.state_required', 'Required for an ATS.', id: $element->id);
             }
             if (null !== $element->on) {
-                $run->add("$path.on", 'Must be null for an ATS.', $element->id);
+                $run->add("$path.on", 'ats.on_forbidden', 'Must be null for an ATS.', id: $element->id);
             }
             if (null !== $element->poles) {
-                $run->add("$path.poles", 'Must be null for an ATS.', $element->id);
+                $run->add("$path.poles", 'ats.poles_forbidden', 'Must be null for an ATS.', id: $element->id);
             }
             if (null !== $element->style) {
-                $run->add("$path.style", 'Must be null for an ATS.', $element->id);
+                $run->add("$path.style", 'ats.style_forbidden', 'Must be null for an ATS.', id: $element->id);
             }
             if ($element->widthModules >= 1 && $element->widthModules < self::ATS_MIN_WIDTH) {
-                $run->add("$path.widthModules", \sprintf('An ATS is at least %d modules wide.', self::ATS_MIN_WIDTH), $element->id);
+                $run->add("$path.widthModules", 'ats.too_narrow', \sprintf('An ATS is at least %d modules wide.', self::ATS_MIN_WIDTH), ['min' => self::ATS_MIN_WIDTH], $element->id);
             }
 
             return;
         }
 
         if (null !== $element->state) {
-            $run->add("$path.state", 'Must be null for a device.', $element->id);
+            $run->add("$path.state", 'device.state_forbidden', 'Must be null for a device.', id: $element->id);
         }
         if (null === $element->on) {
-            $run->add("$path.on", 'Required for a device.', $element->id);
+            $run->add("$path.on", 'device.on_required', 'Required for a device.', id: $element->id);
         }
         if (null === $element->style) {
-            $run->add("$path.style", 'Required for a device.', $element->id);
+            $run->add("$path.style", 'device.style_required', 'Required for a device.', id: $element->id);
         }
         if (null === $element->poles) {
-            $run->add("$path.poles", 'Required for a device.', $element->id);
+            $run->add("$path.poles", 'device.poles_required', 'Required for a device.', id: $element->id);
 
             return;
         }
         if (!self::isList($element->poles)) {
-            $run->add("$path.poles", 'Must be a JSON array (list), not an object.', $element->id);
+            $run->add("$path.poles", 'value.not_a_list', 'Must be a JSON array (list), not an object.', id: $element->id);
 
             return;
         }
@@ -369,7 +373,9 @@ final readonly class PanelContentValidator
         if ($poles < 1 || $poles > $maxPoles) {
             $run->add(
                 "$path.poles",
+                'device.pole_count',
                 \sprintf('An element has 1 to %d poles (at most %d per module of width).', $maxPoles, self::MAX_POLES_PER_MODULE),
+                ['max' => $maxPoles, 'perModule' => self::MAX_POLES_PER_MODULE],
                 $element->id,
             );
         }
@@ -380,13 +386,14 @@ final readonly class PanelContentValidator
         $run->maxLength($block->label, self::MAX_LABEL_LENGTH, "$path.label", $block->id);
         $run->intRange($block->terminalCount, 1, self::MAX_RAIL_BLOCK_TERMINALS, "$path.terminalCount", $block->id);
         if ($block->widthModules >= 1 && 1 !== $block->widthModules) {
-            $run->add("$path.widthModules", 'A terminal block on a rail is exactly 1 module wide.', $block->id);
+            $run->add("$path.widthModules", 'rail_block.width', 'A terminal block on a rail is exactly 1 module wide.', id: $block->id);
         }
     }
 
     /**
      * @param list<array{int, int, string, string}> $spans
      * @param int|null                              $limit width of the container, null when it is invalid itself
+     * @param array<string, scalar>                 $fitParameters
      *
      * @return bool false when the span has an offset/width/fit violation
      */
@@ -398,20 +405,22 @@ final readonly class PanelContentValidator
         int $offset,
         int $width,
         string $path,
+        string $fitCode,
         string $fitMessage,
+        array $fitParameters = [],
     ): bool {
         $valid = true;
         if ($offset < 0) {
-            $run->add("$path.offsetModules", 'Must not be negative.', $id);
+            $run->add("$path.offsetModules", 'value.negative', 'Must not be negative.', id: $id);
             $valid = false;
         }
         if ($width < 1) {
-            $run->add("$path.widthModules", 'Must be at least 1.', $id);
+            $run->add("$path.widthModules", 'value.too_small', 'Must be at least 1.', ['min' => 1], $id);
             $valid = false;
         }
         $fits = !($valid && null !== $limit && $offset + $width > $limit);
         if (!$fits) {
-            $run->add("$path.offsetModules", $fitMessage, $id);
+            $run->add("$path.offsetModules", $fitCode, $fitMessage, $fitParameters, $id);
         }
         if ($valid) {
             $spans[] = [$offset, $offset + $width, $path, $id];
@@ -422,10 +431,11 @@ final readonly class PanelContentValidator
 
     /**
      * @param list<array{int, int, string, string}> $spans
+     * @param array<string, scalar>                 $parameters
      *
      * @return bool false when some span overlaps another
      */
-    private function checkOverlaps(ValidationRun $run, array $spans, string $message): bool
+    private function checkOverlaps(ValidationRun $run, array $spans, string $code, string $message, array $parameters = []): bool
     {
         $clean = true;
         usort($spans, static fn(array $a, array $b): int => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
@@ -433,7 +443,7 @@ final readonly class PanelContentValidator
         $previousEnd = 0;
         foreach ($spans as [$offset, $end, $path, $id]) {
             if ($offset < $previousEnd) {
-                $run->add("$path.offsetModules", $message, $id);
+                $run->add("$path.offsetModules", $code, $message, $parameters, $id);
                 $clean = false;
             }
             $previousEnd = max($previousEnd, $end);
@@ -458,7 +468,7 @@ final readonly class PanelContentValidator
     ): void {
         $wires = $this->listOrViolation($run, $content->wires, 'content.wires');
         if (\count($wires) > self::MAX_WIRES) {
-            $run->add('content.wires', \sprintf('At most %d wires are allowed.', self::MAX_WIRES));
+            $run->add('content.wires', 'wires.too_many', \sprintf('At most %d wires are allowed.', self::MAX_WIRES), ['max' => self::MAX_WIRES]);
         }
 
         $totalBends = 0;
@@ -469,14 +479,14 @@ final readonly class PanelContentValidator
             $startOk = $this->validateEndpoint($run, $wire->start, "$path.start", $wire->id, $cableWires, $terminals, $blocks, $busbars);
             $endOk = $this->validateEndpoint($run, $wire->end, "$path.end", $wire->id, $cableWires, $terminals, $blocks, $busbars);
             if ($startOk && $endOk && $wire->start->key() === $wire->end->key()) {
-                $run->add("$path.end", 'The two ends of a wire must differ.', $wire->id);
+                $run->add("$path.end", 'wire.same_ends', 'The two ends of a wire must differ.', id: $wire->id);
             }
 
             $totalBends += $this->validateBends($run, $wire, $path);
         }
 
         if ($totalBends > self::MAX_TOTAL_BENDS) {
-            $run->add('content.wires', \sprintf('At most %d bends per panel are allowed.', self::MAX_TOTAL_BENDS));
+            $run->add('content.wires', 'bends.too_many_total', \sprintf('At most %d bends per panel are allowed.', self::MAX_TOTAL_BENDS), ['max' => self::MAX_TOTAL_BENDS]);
         }
     }
 
@@ -484,12 +494,12 @@ final readonly class PanelContentValidator
     private function validateBends(ValidationRun $run, WireDto $wire, string $path): int
     {
         if (!self::isList($wire->bends)) {
-            $run->add("$path.bends", 'Must be a JSON array (list), not an object.', $wire->id);
+            $run->add("$path.bends", 'value.not_a_list', 'Must be a JSON array (list), not an object.', id: $wire->id);
 
             return 0;
         }
         if (\count($wire->bends) > self::MAX_BENDS_PER_WIRE) {
-            $run->add("$path.bends", \sprintf('At most %d bends per wire are allowed.', self::MAX_BENDS_PER_WIRE), $wire->id);
+            $run->add("$path.bends", 'bends.too_many_per_wire', \sprintf('At most %d bends per wire are allowed.', self::MAX_BENDS_PER_WIRE), ['max' => self::MAX_BENDS_PER_WIRE], $wire->id);
         }
         foreach ($wire->bends as $k => $bend) {
             $run->decimalRange($bend->x, 0.0, false, PanelWireBend::MAX_COORDINATE_MM, PanelWireBend::SCALE, "$path.bends[$k].x", $wire->id);
@@ -514,7 +524,7 @@ final readonly class PanelContentValidator
         if (self::isList($items)) {
             return array_values($items);
         }
-        $run->add($path, 'Must be a JSON array (list), not an object.');
+        $run->add($path, 'value.not_a_list', 'Must be a JSON array (list), not an object.');
 
         return [];
     }
@@ -551,16 +561,20 @@ final readonly class PanelContentValidator
                 && null === $endpoint->cableWireId,
         };
         if (!$wellFormed) {
-            $run->add($path, \sprintf(
-                'A "%s" endpoint needs exactly: %s.',
-                $endpoint->kind->value,
-                match ($endpoint->kind) {
-                    EndpointKind::Pole => 'elementId, poleIndex and side',
-                    EndpointKind::Terminal => 'terminalBlockId, terminalIndex and contactSide',
-                    EndpointKind::CableWire => 'cableWireId',
-                    EndpointKind::Busbar => 'busbarId and feedIndex',
-                },
-            ), $wireId);
+            $fields = match ($endpoint->kind) {
+                EndpointKind::Pole => ['elementId', 'poleIndex', 'side'],
+                EndpointKind::Terminal => ['terminalBlockId', 'terminalIndex', 'contactSide'],
+                EndpointKind::CableWire => ['cableWireId'],
+                EndpointKind::Busbar => ['busbarId', 'feedIndex'],
+            };
+            $last = array_pop($fields);
+            $run->add(
+                $path,
+                'endpoint.shape',
+                \sprintf('A "%s" endpoint needs exactly: %s.', $endpoint->kind->value, [] === $fields ? $last : implode(', ', $fields) . ' and ' . $last),
+                ['kind' => $endpoint->kind->value, 'fields' => implode(',', [...$fields, $last])],
+                $wireId,
+            );
 
             return false;
         }
@@ -569,13 +583,13 @@ final readonly class PanelContentValidator
             case EndpointKind::Pole:
                 $counts = $terminals[(string) $endpoint->elementId] ?? null;
                 if (null === $counts) {
-                    $run->add($path, 'Refers to an element that is not part of this content.', $wireId);
+                    $run->add($path, 'endpoint.element_unknown', 'Refers to an element that is not part of this content.', id: $wireId);
 
                     return false;
                 }
                 $poles = TerminalSide::Input === $endpoint->side ? $counts[0] : $counts[1];
                 if ((int) $endpoint->poleIndex < 0 || (int) $endpoint->poleIndex >= $poles) {
-                    $run->add("$path.poleIndex", \sprintf('Must be between 0 and %d.', $poles - 1), $wireId);
+                    $run->add("$path.poleIndex", 'value.out_of_range', \sprintf('Must be between 0 and %d.', $poles - 1), ['min' => 0, 'max' => $poles - 1], $wireId);
 
                     return false;
                 }
@@ -584,14 +598,14 @@ final readonly class PanelContentValidator
             case EndpointKind::Terminal:
                 $block = $blocks[(string) $endpoint->terminalBlockId] ?? null;
                 if (null === $block) {
-                    $run->add($path, 'Refers to a terminal block that is not part of this content.', $wireId);
+                    $run->add($path, 'endpoint.block_unknown', 'Refers to a terminal block that is not part of this content.', id: $wireId);
 
                     return false;
                 }
                 [$count, $inRow] = $block;
                 $ok = true;
                 if ((int) $endpoint->terminalIndex < 0 || (int) $endpoint->terminalIndex >= $count) {
-                    $run->add("$path.terminalIndex", \sprintf('Must be between 0 and %d.', $count - 1), $wireId);
+                    $run->add("$path.terminalIndex", 'value.out_of_range', \sprintf('Must be between 0 and %d.', $count - 1), ['min' => 0, 'max' => $count - 1], $wireId);
                     $ok = false;
                 }
                 $sideOk = $inRow
@@ -600,9 +614,11 @@ final readonly class PanelContentValidator
                 if (!$sideOk) {
                     $run->add(
                         "$path.contactSide",
+                        $inRow ? 'endpoint.contact_side_row' : 'endpoint.contact_side_rail',
                         $inRow
                             ? 'Must be "top" or "bottom" for a terminal-row block.'
                             : 'Must be "left" or "right" for a terminal block on a rail.',
+                        [],
                         $wireId,
                     );
                     $ok = false;
@@ -612,12 +628,12 @@ final readonly class PanelContentValidator
             case EndpointKind::Busbar:
                 $feeds = $busbars[(string) $endpoint->busbarId] ?? null;
                 if (null === $feeds) {
-                    $run->add($path, 'Refers to a busbar that is not part of this content.', $wireId);
+                    $run->add($path, 'endpoint.busbar_unknown', 'Refers to a busbar that is not part of this content.', id: $wireId);
 
                     return false;
                 }
                 if ((int) $endpoint->feedIndex < 0 || (int) $endpoint->feedIndex >= $feeds) {
-                    $run->add("$path.feedIndex", \sprintf('Must be between 0 and %d.', $feeds - 1), $wireId);
+                    $run->add("$path.feedIndex", 'value.out_of_range', \sprintf('Must be between 0 and %d.', $feeds - 1), ['min' => 0, 'max' => $feeds - 1], $wireId);
 
                     return false;
                 }
@@ -625,7 +641,7 @@ final readonly class PanelContentValidator
                 return true;
             case EndpointKind::CableWire:
                 if (!isset($cableWires[(string) $endpoint->cableWireId])) {
-                    $run->add($path, 'Refers to a cable wire that is not part of this content.', $wireId);
+                    $run->add($path, 'endpoint.cable_wire_unknown', 'Refers to a cable wire that is not part of this content.', id: $wireId);
 
                     return false;
                 }

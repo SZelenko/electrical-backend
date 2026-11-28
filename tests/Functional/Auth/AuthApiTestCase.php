@@ -10,6 +10,7 @@ use App\Auth\AuthError;
 use App\Entity\OneTimeCode;
 use App\Entity\OneTimeCodePurpose;
 use App\Entity\User;
+use App\Entity\UserLocale;
 use App\Tests\Factory\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
@@ -118,6 +119,29 @@ abstract class AuthApiTestCase extends ApiTestCase
     }
 
     /**
+     * The violations at a path, reduced to code + parameters (an empty `parameters` is `[]` on this path).
+     *
+     * @return list<array{code: string, parameters: array<array-key, mixed>}>
+     */
+    protected function violationCodesAt(ResponseInterface $response, string $path): array
+    {
+        $violations = $this->json($response)['violations'] ?? [];
+        self::assertIsArray($violations);
+        $found = [];
+        foreach ($violations as $violation) {
+            self::assertIsArray($violation);
+            self::assertIsString($violation['code'] ?? null);
+            self::assertIsArray($violation['parameters'] ?? null);
+            self::assertIsString($violation['message'] ?? null);
+            if (($violation['propertyPath'] ?? null) === $path) {
+                $found[] = ['code' => $violation['code'], 'parameters' => $violation['parameters']];
+            }
+        }
+
+        return $found;
+    }
+
+    /**
      * The stable part of a problem body (debug mode adds traces to the full body).
      *
      * @return array<string, mixed>
@@ -176,6 +200,14 @@ abstract class AuthApiTestCase extends ApiTestCase
     protected function reloadUser(User $user): User
     {
         return $this->em()->find(User::class, $user->id) ?? throw new \LogicException('User vanished.');
+    }
+
+    protected function storeLocale(User $user, UserLocale $locale): void
+    {
+        $em = $this->em();
+        $stored = $em->find(User::class, $user->id) ?? throw new \LogicException('User vanished.');
+        $stored->changeLocale($locale);
+        $em->flush();
     }
 
     protected function findUserByEmail(string $email): ?User

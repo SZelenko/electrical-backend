@@ -110,18 +110,20 @@ final class RenamePanelTest extends PanelApiTestCase
         $this->assertPanelProblem($response, 409, 'panel_name_conflict');
     }
 
-    /** @return iterable<string, array{string}> */
+    /** @return iterable<string, array{string, string, array<string, scalar>}> */
     public static function invalidNames(): iterable
     {
-        yield 'empty' => [''];
-        yield 'blank' => ['  '];
-        yield '101 characters' => [str_repeat('x', 101)];
-        yield 'leading NBSP' => ["\u{00A0}x"];
-        yield 'trailing NBSP' => ["x\u{00A0}"];
+        yield 'empty' => ['', 'name.blank', []];
+        yield 'blank' => ['  ', 'name.blank', []];
+        yield '101 characters' => [str_repeat('x', 101), 'name.too_long', ['max' => 100]];
+        yield 'leading NBSP' => ["\u{00A0}x", 'name.surrounding_whitespace', []];
+        yield 'trailing NBSP' => ["x\u{00A0}", 'name.surrounding_whitespace', []];
+        yield 'control character' => ["x\u{0007}y", 'name.control_characters', []];
     }
 
+    /** @param array<string, scalar> $parameters */
     #[DataProvider('invalidNames')]
-    public function testRenameInvalidNameError(string $name): void
+    public function testRenameInvalidNameError(string $name, string $code, array $parameters): void
     {
         $user = $this->createVerifiedUser();
         $panel = $this->createPanel($user, 'Keep');
@@ -129,6 +131,7 @@ final class RenamePanelTest extends PanelApiTestCase
         $response = $this->panelApi('PATCH', '/panels/' . $panel['id'], $user, ['name' => $name]);
 
         self::assertSame('name', $this->violations($response)[0]['propertyPath']);
+        self::assertSame([['code' => $code, 'parameters' => $parameters]], $this->violationCodesAt($response, 'name'));
         $stored = $this->panelRow($panel['id']);
         self::assertSame('Keep', $stored?->name);
         self::assertSame(1, $stored->version);

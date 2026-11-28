@@ -171,7 +171,27 @@ abstract class PanelApiTestCase extends AuthApiTestCase
         /** @var list<Violation> $violations */
         $violations = $data['violations'] ?? [];
         self::assertNotEmpty($violations);
+        foreach ($violations as $violation) {
+            self::assertMatchesRegularExpression('/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/', $violation['code'], 'Every violation has a stable dotted code.');
+        }
 
         return $violations;
+    }
+
+    /**
+     * The violations at a path, reduced to code + parameters.
+     *
+     * @return list<array{code: string, parameters: array<string, scalar>}>
+     */
+    protected function violationCodesAt(ResponseInterface $response, string $path): array
+    {
+        $found = [];
+        foreach ($this->violations($response) as $violation) {
+            if ($violation['propertyPath'] === $path) {
+                $found[] = ['code' => $violation['code'], 'parameters' => $violation['parameters']];
+            }
+        }
+
+        return $found;
     }
 }

@@ -33,6 +33,10 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(options: ['default' => false])]
     public private(set) bool $twoFactorEnabled = false;
 
+    /** Interface language; null = never chosen (the API cannot reset it). */
+    #[ORM\Column(length: 8, nullable: true, enumType: UserLocale::class)]
+    public private(set) ?UserLocale $locale = null;
+
     #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE)]
     public private(set) \DateTimeImmutable $createdAt;
 
@@ -90,5 +94,10 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function disableTwoFactor(): void
     {
         $this->twoFactorEnabled = false;
+    }
+
+    public function changeLocale(UserLocale $locale): void
+    {
+        $this->locale = $locale;
     }
 }

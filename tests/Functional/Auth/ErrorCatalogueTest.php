@@ -103,9 +103,67 @@ final class ErrorCatalogueTest extends AuthApiTestCase
         self::assertSame(200, $response->getStatusCode());
         /** @var array{paths: array<string, mixed>, components: array{schemas: array<string, mixed>}} $doc */
         $doc = $response->toArray();
-        foreach (['/auth/register', '/auth/verify-email', '/auth/resend-code', '/auth/login', '/auth/2fa', '/auth/refresh', '/auth/logout', '/me', '/me/two-factor'] as $path) {
+        foreach (['/auth/register', '/auth/verify-email', '/auth/resend-code', '/auth/login', '/auth/2fa', '/auth/refresh', '/auth/logout', '/me', '/me/two-factor', '/me/locale'] as $path) {
             self::assertArrayHasKey('/api/v1' . $path, $doc['paths'], $path);
         }
         self::assertArrayHasKey('AuthProblem', $doc['components']['schemas']);
+    }
+
+    public function testOpenApi422ResponsesReferenceViolationProblemSuccess(): void
+    {
+        $response = $this->client->request('GET', '/api/v1/docs', ['headers' => ['Accept' => 'application/vnd.openapi+json']]);
+
+        self::assertSame(200, $response->getStatusCode());
+        /** @var array{paths: array<string, array<string, mixed>>, components: array{schemas: array<string, mixed>}} $doc */
+        $doc = $response->toArray();
+        $violation = ['$ref' => '#/components/schemas/ViolationProblem'];
+        $both = ['oneOf' => [$violation, ['$ref' => '#/components/schemas/AuthProblem']]];
+        $schema = static function (string $path, string $method) use ($doc): mixed {
+            /** @var array{responses: array{422: array{content: array{'application/problem+json': array{schema: mixed}}}}} $operation */
+            $operation = $doc['paths']['/api/v1' . $path][$method];
+
+            return $operation['responses']['422']['content']['application/problem+json']['schema'];
+        };
+
+        self::assertSame($violation, $schema('/panels/{id}/content', 'put'));
+        self::assertSame($violation, $schema('/panels', 'post'));
+        self::assertSame($violation, $schema('/me/locale', 'put'));
+        self::assertSame($violation, $schema('/auth/register', 'post'));
+        self::assertSame($both, $schema('/auth/verify-email', 'post'));
+        self::assertSame($both, $schema('/auth/2fa', 'post'));
+        foreach (array_keys($doc['components']['schemas']) as $name) {
+            self::assertStringStartsNotWith('ConstraintViolation', $name, 'The API Platform violation schemas are replaced by ViolationProblem.');
+        }
+        self::assertStringNotContainsString('ConstraintViolation', $response->getContent());
+    }
+
+    public function testOpenApiDocumentsViolationProblemAndLocaleSuccess(): void
+    {
+        $response = $this->client->request('GET', '/api/v1/docs', ['headers' => ['Accept' => 'application/vnd.openapi+json']]);
+
+        self::assertSame(200, $response->getStatusCode());
+        /** @var array{paths: array<string, array<string, array{responses: array<string, mixed>}>>, components: array{schemas: array<string, array<string, mixed>>}} $doc */
+        $doc = $response->toArray();
+        $schema = $doc['components']['schemas']['ViolationProblem'] ?? null;
+        self::assertIsArray($schema);
+        /** @var array{properties: array{violations: array{items: array{required: list<string>, properties: array<string, mixed>}}}} $schema */
+        $violation = $schema['properties']['violations']['items'];
+        self::assertEqualsCanonicalizing(['propertyPath', 'code', 'message', 'parameters'], $violation['required']);
+        foreach (['propertyPath', 'code', 'message', 'parameters', 'id'] as $property) {
+            self::assertArrayHasKey($property, $violation['properties']);
+        }
+
+        $put = $doc['paths']['/api/v1/me/locale']['put'] ?? null;
+        self::assertIsArray($put);
+        self::assertArrayHasKey('401', $put['responses']);
+        self::assertArrayHasKey('200', $put['responses']);
+        self::assertArrayHasKey('422', $put['responses']);
+        /** @var array{required: list<string>, properties: array{locale: array{enum: list<string>}}} $settings */
+        $settings = $doc['components']['schemas']['Me.LocaleSettings'];
+        self::assertSame(['locale'], $settings['required']);
+        self::assertSame(['uk', 'en'], $settings['properties']['locale']['enum']);
+        /** @var array{properties: array<string, mixed>} $me */
+        $me = $doc['components']['schemas']['Me'];
+        self::assertArrayHasKey('locale', $me['properties']);
     }
 }

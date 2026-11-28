@@ -148,29 +148,31 @@ final class CreatePanelTest extends PanelApiTestCase
         $this->assertPanelProblem($response, 409, 'panel_name_conflict');
     }
 
-    /** @return iterable<string, array{string}> */
+    /** @return iterable<string, array{string, string, array<string, scalar>}> */
     public static function invalidNames(): iterable
     {
-        yield 'empty' => [''];
-        yield 'blank' => ['   '];
-        yield 'tab and newline only' => ["\t\n"];
-        yield '101 characters' => [str_repeat('x', 101)];
-        yield '101 code points' => [str_repeat('щ', 101)];
-        yield 'leading NBSP' => ["\u{00A0}Main"];
-        yield 'trailing NBSP' => ["Main\u{00A0}"];
-        yield 'leading em space' => ["\u{2003}Main"];
-        yield 'trailing ideographic space' => ["Main\u{3000}"];
-        yield 'control character' => ["Ma\u{0007}in"];
+        yield 'empty' => ['', 'name.blank', []];
+        yield 'blank' => ['   ', 'name.blank', []];
+        yield 'tab and newline only' => ["\t\n", 'name.blank', []];
+        yield '101 characters' => [str_repeat('x', 101), 'name.too_long', ['max' => 100]];
+        yield '101 code points' => [str_repeat('щ', 101), 'name.too_long', ['max' => 100]];
+        yield 'leading NBSP' => ["\u{00A0}Main", 'name.surrounding_whitespace', []];
+        yield 'trailing NBSP' => ["Main\u{00A0}", 'name.surrounding_whitespace', []];
+        yield 'leading em space' => ["\u{2003}Main", 'name.surrounding_whitespace', []];
+        yield 'trailing ideographic space' => ["Main\u{3000}", 'name.surrounding_whitespace', []];
+        yield 'control character' => ["Ma\u{0007}in", 'name.control_characters', []];
     }
 
+    /** @param array<string, scalar> $parameters */
     #[DataProvider('invalidNames')]
-    public function testCreatePanelInvalidNameError(string $name): void
+    public function testCreatePanelInvalidNameError(string $name, string $code, array $parameters): void
     {
         $user = $this->createVerifiedUser();
 
         $response = $this->panelApi('POST', '/panels', $user, ['name' => $name]);
 
         self::assertSame('name', $this->violations($response)[0]['propertyPath']);
+        self::assertSame([['code' => $code, 'parameters' => $parameters]], $this->violationCodesAt($response, 'name'));
         self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM panel'));
     }
 
