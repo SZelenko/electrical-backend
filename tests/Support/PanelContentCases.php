@@ -147,6 +147,12 @@ final class PanelContentCases
         }), 'content.wires', null];
 
         // --- rails, rail width, placement
+        yield 'layout version 0' => [self::mutated(static function (Doc $c): void {
+            $c->set('layoutVersion', 0);
+        }), 'content.layoutVersion', null];
+        yield 'layout version 3' => [self::mutated(static function (Doc $c): void {
+            $c->set('layoutVersion', 3);
+        }), 'content.layoutVersion', null];
         yield 'rail width 0' => [self::mutated(static function (Doc $c): void {
             $c->set('railWidthModules', 0);
         }), 'content.railWidthModules', null];

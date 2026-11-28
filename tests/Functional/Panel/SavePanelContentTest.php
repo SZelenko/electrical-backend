@@ -193,6 +193,7 @@ final class SavePanelContentTest extends PanelApiTestCase
         $panel = $this->createPanel($user);
         $content = [
             'railWidthModules' => 24,
+            'layoutVersion' => 2,
             'inputCableSide' => 'top',
             'outputCableSide' => 'bottom',
             'inputCables' => [B::inputCable(10, [B::uuid(11), B::uuid(12)])],

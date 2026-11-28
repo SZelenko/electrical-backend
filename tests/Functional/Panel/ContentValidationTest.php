@@ -275,6 +275,24 @@ final class ContentValidationTest extends PanelApiTestCase
         yield 'bend x is a string' => [static function (Doc $c): void {
             $c->set('wires.1.bends.0.x', 'ten');
         }, 'content.wires[1].bends[0].x'];
+        yield 'layout version missing' => [static function (Doc $c): void {
+            $c->unset('layoutVersion');
+        }, 'content.layoutVersion'];
+        yield 'layout version is a string' => [static function (Doc $c): void {
+            $c->set('layoutVersion', '2');
+        }, 'content.layoutVersion'];
+        yield 'output load missing' => [static function (Doc $c): void {
+            $c->unset('outputCables.0.load');
+        }, 'content.outputCables[0].load'];
+        yield 'output load null' => [static function (Doc $c): void {
+            $c->set('outputCables.0.load', null);
+        }, 'content.outputCables[0].load'];
+        yield 'output load unknown value' => [static function (Doc $c): void {
+            $c->set('outputCables.0.load', 'heater');
+        }, 'content.outputCables[0].load'];
+        yield 'output load is a number' => [static function (Doc $c): void {
+            $c->set('outputCables.0.load', 1);
+        }, 'content.outputCables[0].load'];
         yield 'wire id is a number' => [static function (Doc $c): void {
             $c->set('wires.0.id', 40);
         }, 'content.wires[0].id'];

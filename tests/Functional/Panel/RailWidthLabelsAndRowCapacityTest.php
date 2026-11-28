@@ -101,6 +101,7 @@ final class RailWidthLabelsAndRowCapacityTest extends PanelApiTestCase
         $panel = $this->createPanel($user);
         $content = B::with(B::sample(), [
             'railWidthModules' => 10,
+            'layoutVersion' => 2,
             'rails' => [B::rail(30, [B::element(31, 0, 2, 2)], [B::block(32, 9, 1, 2)]), B::rail(70, [B::element(71, 8, 2)])],
             'wires' => [],
         ]);

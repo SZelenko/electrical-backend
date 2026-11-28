@@ -11,6 +11,7 @@ use App\Entity\Panel\ContactSide;
 use App\Entity\Panel\DeviceStyle;
 use App\Entity\Panel\ElementKind;
 use App\Entity\Panel\EndpointKind;
+use App\Entity\Panel\OutputLoad;
 use App\Entity\Panel\TerminalSide;
 use App\Entity\Panel\WireColour;
 use App\Entity\Panel\WireCrossSection;
@@ -76,7 +77,7 @@ final class PanelContentBuilder
      *
      * @return OutputCable
      */
-    public static function outputCable(int $id, array $wireIds = [], string $description = 'Lights', string $label = ''): array
+    public static function outputCable(int $id, array $wireIds = [], string $description = 'Lights', string $label = '', string $load = 'socket'): array
     {
         $wireIds = [] === $wireIds ? [self::uuid($id + 1)] : $wireIds;
 
@@ -84,6 +85,7 @@ final class PanelContentBuilder
             'id' => self::uuid($id),
             'label' => $label,
             'description' => $description,
+            'load' => $load,
             'wires' => array_map(static fn(string $w): array => ['id' => $w, 'colour' => 'blue'], $wireIds),
         ];
     }
@@ -220,6 +222,7 @@ final class PanelContentBuilder
     {
         return [
             'railWidthModules' => 24,
+            'layoutVersion' => 2,
             'inputCableSide' => 'top',
             'outputCableSide' => 'bottom',
             'inputCables' => [self::inputCable(10, [self::uuid(11), self::uuid(12), self::uuid(13)])],
@@ -268,6 +271,7 @@ final class PanelContentBuilder
     {
         return [
             'railWidthModules' => 24,
+            'layoutVersion' => 2,
             'inputCableSide' => 'top',
             'outputCableSide' => 'bottom',
             'inputCables' => [self::inputCable(10)],
@@ -318,7 +322,7 @@ final class PanelContentBuilder
         }
         $outputs = [];
         foreach ($data['outputCables'] as $c) {
-            $outputs[] = new OutputCableDto($c['id'], $c['label'], $c['description'], self::cableWires($c['wires']));
+            $outputs[] = new OutputCableDto($c['id'], $c['label'], $c['description'], OutputLoad::from($c['load']), self::cableWires($c['wires']));
         }
         $rails = [];
         foreach ($data['rails'] as $r) {
@@ -381,6 +385,7 @@ final class PanelContentBuilder
 
         return new PanelContent(
             $data['railWidthModules'],
+            $data['layoutVersion'],
             CableSide::from($data['inputCableSide']),
             CableSide::from($data['outputCableSide']),
             $inputs,

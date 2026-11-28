@@ -570,6 +570,7 @@ final class BusbarContentTest extends PanelApiTestCase
         }
         $valid = B::with(B::sample(), [
             'railWidthModules' => 60,
+            'layoutVersion' => 2,
             'rails.0.elements' => $devices,
             'rails.0.terminalBlocks' => [],
             'rails.0.busbars' => $busbars,

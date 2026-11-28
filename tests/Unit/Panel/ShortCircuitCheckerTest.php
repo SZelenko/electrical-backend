@@ -138,6 +138,7 @@ final class ShortCircuitCheckerTest extends TestCase
         // Two separate short circuits: (11,12) via wire 40 and (21,22) via wire 41, written in reverse order.
         $content = B::toContent([
             'railWidthModules' => 24,
+            'layoutVersion' => 2,
             'inputCableSide' => 'top',
             'outputCableSide' => 'bottom',
             'inputCables' => [
@@ -168,6 +169,7 @@ final class ShortCircuitCheckerTest extends TestCase
     {
         $content = B::toContent([
             'railWidthModules' => 24,
+            'layoutVersion' => 2,
             'inputCableSide' => 'top',
             'outputCableSide' => 'bottom',
             'inputCables' => [B::inputCable(10, [B::uuid(11), B::uuid(12)])],
@@ -192,6 +194,7 @@ final class ShortCircuitCheckerTest extends TestCase
     {
         $content = B::toContent([
             'railWidthModules' => 24,
+            'layoutVersion' => 2,
             'inputCableSide' => 'top',
             'outputCableSide' => 'bottom',
             'inputCables' => [B::inputCable(10, [B::uuid(11), B::uuid(12), B::uuid(13), B::uuid(14)])],
@@ -230,6 +233,7 @@ final class ShortCircuitCheckerTest extends TestCase
     {
         $content = B::toContent([
             'railWidthModules' => 24,
+            'layoutVersion' => 2,
             'inputCableSide' => 'top',
             'outputCableSide' => 'bottom',
             'inputCables' => [B::inputCable(10, [B::uuid(11), B::uuid(12)])],
@@ -261,6 +265,7 @@ final class ShortCircuitCheckerTest extends TestCase
         // The checker works on valid content only; an ATS in the way (invalid) only the valid prefix of the walk (the anchor) is joined.
         $content = B::toContent([
             'railWidthModules' => 24,
+            'layoutVersion' => 2,
             'inputCableSide' => 'top',
             'outputCableSide' => 'bottom',
             'inputCables' => [B::inputCable(10, [B::uuid(11), B::uuid(12)])],
@@ -281,6 +286,7 @@ final class ShortCircuitCheckerTest extends TestCase
     {
         $endpoint = B::toContent([
             'railWidthModules' => 24,
+            'layoutVersion' => 2,
             'inputCableSide' => 'top',
             'outputCableSide' => 'bottom',
             'inputCables' => [B::inputCable(10)],
@@ -307,6 +313,7 @@ final class ShortCircuitCheckerTest extends TestCase
     {
         $content = B::toContent([
             'railWidthModules' => 24,
+            'layoutVersion' => 2,
             'inputCableSide' => 'top',
             'outputCableSide' => 'bottom',
             'inputCables' => [B::inputCable(10, [B::uuid(11), B::uuid(12), B::uuid(13), B::uuid(14)])],
@@ -324,6 +331,7 @@ final class ShortCircuitCheckerTest extends TestCase
     {
         $content = B::toContent([
             'railWidthModules' => 24,
+            'layoutVersion' => 2,
             'inputCableSide' => 'top',
             'outputCableSide' => 'bottom',
             'inputCables' => [B::inputCable(10, [B::uuid(11), B::uuid(12), B::uuid(13)])],
@@ -349,6 +357,7 @@ final class ShortCircuitCheckerTest extends TestCase
         $element = B::element(31, 0, 1, 1, false);
         $content = B::toContent([
             'railWidthModules' => 24,
+            'layoutVersion' => 2,
             'inputCableSide' => 'top',
             'outputCableSide' => 'bottom',
             'inputCables' => [B::inputCable(10, [B::uuid(11), B::uuid(12)])],
@@ -367,6 +376,7 @@ final class ShortCircuitCheckerTest extends TestCase
         $element['on'] = true;
         $content = B::toContent([
             'railWidthModules' => 24,
+            'layoutVersion' => 2,
             'inputCableSide' => 'top',
             'outputCableSide' => 'bottom',
             'inputCables' => [B::inputCable(10, [B::uuid(11), B::uuid(12)])],

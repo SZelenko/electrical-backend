@@ -23,9 +23,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Violation::class)]
 final class ViolationCodesTest extends TestCase
 {
-    /** Codes the content validator never emits: name normalizer, constraint mapper, denormalizer, or JSON objects where a list is required (ContentValidationTest). */
+    /** Codes the content validator never emits: name normalizer, constraint mapper, denormalizer, JSON objects where a list is required (ContentValidationTest), or the stored-vs-submitted layout version (PanelService, LayoutVersionAndLoadTest). */
     private const array OUTSIDE_THE_VALIDATOR = [
-        'value.blank', 'value.required', 'value.invalid_type', 'value.invalid', 'value.too_short', 'value.not_a_list',
+        'layout_version.downgrade', 'value.blank', 'value.required', 'value.invalid_type', 'value.invalid', 'value.too_short', 'value.not_a_list',
         'email.invalid', 'email.already_registered', 'password.too_weak',
         'name.invalid_encoding', 'name.blank', 'name.surrounding_whitespace', 'name.control_characters', 'name.too_long',
     ];
@@ -49,6 +49,8 @@ final class ViolationCodesTest extends TestCase
         yield 'bottom row block id equals a top row block id' => ['bottom row block id equals a top row block id', 'id.duplicate', []];
 
         yield 'rail width 0' => ['rail width 0', 'value.out_of_range', ['min' => 1, 'max' => 60]];
+        yield 'layout version 0' => ['layout version 0', 'value.out_of_range', ['min' => 1, 'max' => 2]];
+        yield 'layout version 3' => ['layout version 3', 'value.out_of_range', ['min' => 1, 'max' => 2]];
         yield 'rail block with 13 terminals' => ['rail block with 13 terminals', 'value.out_of_range', ['min' => 1, 'max' => 12]];
         yield 'voltage 0' => ['voltage 0', 'value.out_of_range_above_min', ['min' => 0, 'max' => 99999.9]];
         yield 'frequency above 999.99' => ['frequency above 999.99', 'value.out_of_range', ['min' => 0, 'max' => 999.99]];

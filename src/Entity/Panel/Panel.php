@@ -31,6 +31,9 @@ class Panel
     public const int DEFAULT_RAIL_WIDTH_MODULES = 60;
     public const int MIN_RAIL_WIDTH_MODULES = 1;
     public const int MAX_RAIL_WIDTH_MODULES = 60;
+    /** The layout before the compact-cable layout. */
+    public const int LAYOUT_VERSION_LEGACY = 1;
+    public const int LAYOUT_VERSION_CURRENT = 2;
 
     #[ORM\Id]
     #[ORM\Column(type: UuidType::NAME)]
@@ -53,6 +56,10 @@ class Panel
     /** Width of every DIN rail of the panel and of both terminal rows. */
     #[ORM\Column(type: Types::SMALLINT)]
     public private(set) int $railWidthModules = self::DEFAULT_RAIL_WIDTH_MODULES;
+
+    /** Drawing layout generation (1 = legacy, 2 = current); it may be kept or raised, never lowered. */
+    #[ORM\Column(type: Types::SMALLINT)]
+    public private(set) int $layoutVersion = self::LAYOUT_VERSION_CURRENT;
 
     #[ORM\Column(length: 6, enumType: CableSide::class)]
     public private(set) CableSide $inputCableSide = CableSide::Top;
@@ -96,11 +103,19 @@ class Panel
         int $railWidthModules,
         CableSide $inputCableSide,
         CableSide $outputCableSide,
+        int $layoutVersion,
     ): void {
         if ($railWidthModules < self::MIN_RAIL_WIDTH_MODULES || $railWidthModules > self::MAX_RAIL_WIDTH_MODULES) {
             throw new \InvalidArgumentException('The rail width must be between 1 and 60 modules.');
         }
+        if ($layoutVersion < self::LAYOUT_VERSION_LEGACY || $layoutVersion > self::LAYOUT_VERSION_CURRENT) {
+            throw new \InvalidArgumentException('The layout version must be 1 or 2.');
+        }
+        if ($layoutVersion < $this->layoutVersion) {
+            throw new \InvalidArgumentException('The layout version cannot be lowered.');
+        }
         $this->railWidthModules = $railWidthModules;
+        $this->layoutVersion = $layoutVersion;
         $this->inputCableSide = $inputCableSide;
         $this->outputCableSide = $outputCableSide;
         $this->updatedAt = $now;

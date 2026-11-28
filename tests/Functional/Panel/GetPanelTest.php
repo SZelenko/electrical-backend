@@ -89,6 +89,7 @@ final class GetPanelTest extends PanelApiTestCase
         $sample = B::sample();
         $payload = B::with($sample, [
             'railWidthModules' => 24,
+            'layoutVersion' => 2,
             'inputCables' => [B::inputCable(70), B::inputCable(10, [B::uuid(11), B::uuid(12), B::uuid(13)]), B::inputCable(50)],
             'rails' => [B::rail(90), B::rail(30, [B::element(31, 0, 2, 2)], [B::block(32, 4, 1, 4)]), B::rail(60)],
             'wires' => array_reverse($sample['wires']),
@@ -161,6 +162,7 @@ final class GetPanelTest extends PanelApiTestCase
         $panel = $this->createPanel($user);
         $content = [
             'railWidthModules' => 24,
+            'layoutVersion' => 2,
             'inputCableSide' => 'top',
             'outputCableSide' => 'bottom',
             'inputCables' => [B::inputCable(10, [B::uuid(11), B::uuid(12)])],

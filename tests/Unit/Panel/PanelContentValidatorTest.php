@@ -143,6 +143,7 @@ final class PanelContentValidatorTest extends TestCase
         // a full 60-module block in each row, starting at module 0
         $content = B::with(B::minimal(), [
             'railWidthModules' => 60,
+            'layoutVersion' => 2,
             'inputCables' => $cables,
         ]);
         $content['terminalRow'] = [B::rowBlock(50, 0, 60)];
@@ -196,6 +197,7 @@ final class PanelContentValidatorTest extends TestCase
     {
         yield 'invalid rail width: no fit message, no row message' => [B::with(B::sample(), [
             'railWidthModules' => 0,
+            'layoutVersion' => 2,
             'terminalRow' => [B::rowBlock(50, 0, 2)],
             'bottomTerminalRow' => [B::rowBlock(51, 0, 2)],
         ]), ['content.railWidthModules']];

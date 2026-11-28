@@ -16,6 +16,7 @@ final readonly class PanelContent
 {
     /**
      * @param int                    $railWidthModules  width of every rail and of both terminal rows, 1 to 60
+     * @param int                    $layoutVersion     drawing layout generation, 1 (legacy) or 2 (current); never lowered
      * @param list<InputCableDto>    $inputCables
      * @param list<OutputCableDto>   $outputCables
      * @param list<TerminalBlockDto> $terminalRow       blocks of the top terminal row (offsets from the rail start, capacity = railWidthModules), at most 60
@@ -26,6 +27,8 @@ final readonly class PanelContent
     public function __construct(
         #[ApiProperty(required: true)]
         public int $railWidthModules,
+        #[ApiProperty(required: true)]
+        public int $layoutVersion,
         #[ApiProperty(required: true)]
         public CableSide $inputCableSide,
         #[ApiProperty(required: true)]

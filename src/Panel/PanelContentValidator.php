@@ -76,6 +76,13 @@ final readonly class PanelContentValidator
         );
         $railWidth = $railWidthOk ? $content->railWidthModules : null;
 
+        $run->intRange(
+            $content->layoutVersion,
+            Panel::LAYOUT_VERSION_LEGACY,
+            Panel::LAYOUT_VERSION_CURRENT,
+            'content.layoutVersion',
+        );
+
         $this->validateCables($run, $content, $cableWires);
         $this->validateTerminalRow($run, $content->terminalRow, 'terminalRow', 'top', $blocks, $railWidth);
         $this->validateTerminalRow($run, $content->bottomTerminalRow, 'bottomTerminalRow', 'bottom', $blocks, $railWidth);

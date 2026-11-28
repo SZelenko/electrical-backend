@@ -31,6 +31,7 @@ final class BusbarCoverageTest extends TestCase
     {
         $content = B::toContent([
             'railWidthModules' => 60,
+            'layoutVersion' => 2,
             'inputCableSide' => 'top',
             'outputCableSide' => 'bottom',
             'inputCables' => [B::inputCable(10)],

@@ -53,6 +53,10 @@ class Cable
     #[ORM\Column(length: 16)]
     public private(set) string $label;
 
+    /** Required for output cables, always null for input cables; drawing-only (icon). */
+    #[ORM\Column(length: 8, nullable: true, enumType: OutputLoad::class)]
+    public private(set) ?OutputLoad $load = null;
+
     private function __construct(Uuid $id, Panel $panel, CableKind $kind, int $position, string $label)
     {
         $this->id = $id;
@@ -79,10 +83,17 @@ class Cable
         return $cable;
     }
 
-    public static function output(Uuid $id, Panel $panel, int $position, string $label, string $description): self
-    {
+    public static function output(
+        Uuid $id,
+        Panel $panel,
+        int $position,
+        string $label,
+        string $description,
+        OutputLoad $load,
+    ): self {
         $cable = new self($id, $panel, CableKind::Output, $position, $label);
         $cable->description = $description;
+        $cable->load = $load;
 
         return $cable;
     }

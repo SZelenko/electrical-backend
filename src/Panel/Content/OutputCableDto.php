@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Panel\Content;
 
 use ApiPlatform\Metadata\ApiProperty;
+use App\Entity\Panel\OutputLoad;
 
 final readonly class OutputCableDto
 {
@@ -20,6 +21,8 @@ final readonly class OutputCableDto
         public string $label,
         #[ApiProperty(required: true)]
         public string $description,
+        #[ApiProperty(required: true)]
+        public OutputLoad $load,
         #[ApiProperty(required: true)]
         public array $wires,
     ) {}

@@ -97,12 +97,27 @@ final readonly class PanelService
                 throw new PanelException(PanelError::VersionConflict, $panel->version);
             }
 
+            if ($content->layoutVersion < $panel->layoutVersion) {
+                throw new PanelValidationException([new Violation(
+                    'content.layoutVersion',
+                    'layout_version.downgrade',
+                    \sprintf('The layout version cannot be lowered (stored: %d).', $panel->layoutVersion),
+                    ['current' => $panel->layoutVersion],
+                )]);
+            }
+
             $this->panels->deleteContent($panel);
             $tree = $this->mapper->build($panel, $content);
             foreach ($tree->all() as $row) {
                 $this->em->persist($row);
             }
-            $panel->contentReplaced($this->now(), $content->railWidthModules, $content->inputCableSide, $content->outputCableSide);
+            $panel->contentReplaced(
+                $this->now(),
+                $content->railWidthModules,
+                $content->inputCableSide,
+                $content->outputCableSide,
+                $content->layoutVersion,
+            );
             $this->em->flush();
 
             return new PanelDetails($panel, $this->mapper->toContent($tree, $panel));

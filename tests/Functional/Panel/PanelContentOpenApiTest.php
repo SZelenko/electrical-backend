@@ -28,7 +28,7 @@ final class PanelContentOpenApiTest extends ApiTestCase
     {
         $schema = $this->schemas()['PanelContent'];
 
-        self::assertSame(['railWidthModules', 'inputCableSide', 'outputCableSide', 'inputCables', 'outputCables', 'terminalRow', 'bottomTerminalRow', 'rails', 'wires'], $schema['required']);
+        self::assertSame(['railWidthModules', 'layoutVersion', 'inputCableSide', 'outputCableSide', 'inputCables', 'outputCables', 'terminalRow', 'bottomTerminalRow', 'rails', 'wires'], $schema['required']);
         self::assertSame('integer', $schema['properties']['railWidthModules']['type']);
         self::assertSame('array', $schema['properties']['terminalRow']['type']);
         self::assertSame('#/components/schemas/TerminalBlockDto', $schema['properties']['terminalRow']['items']['$ref']);
@@ -46,6 +46,17 @@ final class PanelContentOpenApiTest extends ApiTestCase
             self::assertSame(['top', 'bottom', 'left', 'right'], $schema['properties'][$field]['enum']);
         }
         self::assertContains('bottomTerminalRow', $schema['required']);
+    }
+
+    public function testLayoutVersionAndOutputLoadSchemaSuccess(): void
+    {
+        $schemas = $this->schemas();
+
+        self::assertSame('integer', $schemas['PanelContent']['properties']['layoutVersion']['type']);
+        self::assertContains('load', $schemas['OutputCableDto']['required']);
+        self::assertSame('string', $schemas['OutputCableDto']['properties']['load']['type']);
+        self::assertSame(['socket', 'lighting'], $schemas['OutputCableDto']['properties']['load']['enum']);
+        self::assertArrayNotHasKey('load', $schemas['InputCableDto']['properties']);
     }
 
     public function testTerminalBlockSchemaHasColourAndLabelSuccess(): void

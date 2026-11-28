@@ -57,7 +57,14 @@ final readonly class PanelContentMapper
             }
         }
         foreach (self::values($content->outputCables) as $i => $dto) {
-            $cable = Cable::output(Uuid::fromString($dto->id), $panel, $i, $dto->label, $dto->description);
+            $cable = Cable::output(
+                Uuid::fromString($dto->id),
+                $panel,
+                $i,
+                $dto->label,
+                $dto->description,
+                $dto->load,
+            );
             $cables[] = $cable;
             foreach (self::values($dto->wires) as $j => $wireDto) {
                 $wire = new CableWire(Uuid::fromString($wireDto->id), $cable, $j, $wireDto->colour);
@@ -195,7 +202,13 @@ final readonly class PanelContentMapper
                     $wires,
                 );
             } else {
-                $outputCables[] = new OutputCableDto($id, $cable->label, (string) $cable->description, $wires);
+                $outputCables[] = new OutputCableDto(
+                    $id,
+                    $cable->label,
+                    (string) $cable->description,
+                    $cable->load ?? throw new \LogicException('Output cable without load.'),
+                    $wires,
+                );
             }
         }
 
@@ -307,6 +320,7 @@ final readonly class PanelContentMapper
 
         return new PanelContent(
             $panel->railWidthModules,
+            $panel->layoutVersion,
             $panel->inputCableSide,
             $panel->outputCableSide,
             $inputCables,
