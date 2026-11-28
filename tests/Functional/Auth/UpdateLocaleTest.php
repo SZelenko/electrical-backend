@@ -34,6 +34,8 @@ final class UpdateLocaleTest extends AuthApiTestCase
                 'emailVerified' => true,
                 'twoFactorEnabled' => false,
                 'locale' => $value,
+                'themeMode' => null,
+                'themePalette' => null,
             ],
             $this->json($response),
         );

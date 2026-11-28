@@ -91,7 +91,9 @@ final class ViolationCodesTest extends AuthApiTestCase
         $blank = $this->api('POST', '/auth/register', ['email' => 'x@example.com', 'password' => '']);
         $locale = $this->api('PUT', '/me/locale', [], $this->bearerFor($user));
 
-        foreach ([$blank, $locale] as $response) {
+        $theme = $this->api('PUT', '/me/theme', [], $this->bearerFor($user));
+
+        foreach ([$blank, $locale, $theme] as $response) {
             self::assertSame(422, $response->getStatusCode());
             $raw = $response->getContent(false);
             self::assertStringContainsString('"parameters":{}', $raw);
@@ -106,6 +108,7 @@ final class ViolationCodesTest extends AuthApiTestCase
         $user = $this->createVerifiedUser();
         $responses = [
             $this->api('PUT', '/me/locale', ['locale' => 'de'], $this->bearerFor($user)),
+            $this->api('PUT', '/me/theme', ['mode' => 'neon', 'palette' => 5], $this->bearerFor($user)),
             $this->api('POST', '/auth/register', ['email' => 'not-an-email', 'password' => 'a']),
             $this->api('POST', '/auth/register', ['email' => 5, 'password' => ['x']]),
         ];

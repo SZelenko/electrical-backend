@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Functional\Auth;
 
 use App\Auth\AuthError;
+use App\Entity\ThemeMode;
+use App\Entity\ThemePalette;
 use App\Tests\Factory\UserFactory;
 
 /** One scenario per catalogue `type`: RFC 7807 shape and content type are the same for every auth error. */
@@ -103,7 +105,7 @@ final class ErrorCatalogueTest extends AuthApiTestCase
         self::assertSame(200, $response->getStatusCode());
         /** @var array{paths: array<string, mixed>, components: array{schemas: array<string, mixed>}} $doc */
         $doc = $response->toArray();
-        foreach (['/auth/register', '/auth/verify-email', '/auth/resend-code', '/auth/login', '/auth/2fa', '/auth/refresh', '/auth/logout', '/me', '/me/two-factor', '/me/locale'] as $path) {
+        foreach (['/auth/register', '/auth/verify-email', '/auth/resend-code', '/auth/login', '/auth/2fa', '/auth/refresh', '/auth/logout', '/me', '/me/two-factor', '/me/locale', '/me/theme'] as $path) {
             self::assertArrayHasKey('/api/v1' . $path, $doc['paths'], $path);
         }
         self::assertArrayHasKey('AuthProblem', $doc['components']['schemas']);
@@ -128,6 +130,7 @@ final class ErrorCatalogueTest extends AuthApiTestCase
         self::assertSame($violation, $schema('/panels/{id}/content', 'put'));
         self::assertSame($violation, $schema('/panels', 'post'));
         self::assertSame($violation, $schema('/me/locale', 'put'));
+        self::assertSame($violation, $schema('/me/theme', 'put'));
         self::assertSame($violation, $schema('/auth/register', 'post'));
         self::assertSame($both, $schema('/auth/verify-email', 'post'));
         self::assertSame($both, $schema('/auth/2fa', 'post'));
@@ -165,5 +168,18 @@ final class ErrorCatalogueTest extends AuthApiTestCase
         /** @var array{properties: array<string, mixed>} $me */
         $me = $doc['components']['schemas']['Me'];
         self::assertArrayHasKey('locale', $me['properties']);
+        self::assertArrayHasKey('themeMode', $me['properties']);
+        self::assertArrayHasKey('themePalette', $me['properties']);
+
+        $putTheme = $doc['paths']['/api/v1/me/theme']['put'] ?? null;
+        self::assertIsArray($putTheme);
+        foreach (['200', '401', '422'] as $status) {
+            self::assertArrayHasKey($status, $putTheme['responses']);
+        }
+        /** @var array{required: list<string>, properties: array{mode: array{enum: list<string>}, palette: array{enum: list<string>}}} $theme */
+        $theme = $doc['components']['schemas']['Me.ThemeSettings'];
+        self::assertEqualsCanonicalizing(['mode', 'palette'], $theme['required']);
+        self::assertSame(array_column(ThemeMode::cases(), 'value'), $theme['properties']['mode']['enum']);
+        self::assertSame(array_column(ThemePalette::cases(), 'value'), $theme['properties']['palette']['enum']);
     }
 }

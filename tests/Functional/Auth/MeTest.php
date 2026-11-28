@@ -26,6 +26,8 @@ final class MeTest extends AuthApiTestCase
                 'emailVerified' => true,
                 'twoFactorEnabled' => false,
                 'locale' => null,
+                'themeMode' => null,
+                'themePalette' => null,
             ],
             $this->json($response),
         );

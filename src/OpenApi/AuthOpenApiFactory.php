@@ -39,6 +39,7 @@ final readonly class AuthOpenApiFactory implements OpenApiFactoryInterface
         self::PREFIX . '/me' => ['get' => [AuthError::TokenInvalid]],
         self::PREFIX . '/me/two-factor' => ['patch' => [AuthError::TokenInvalid, AuthError::PasswordConfirmationFailed, AuthError::RateLimited]],
         self::PREFIX . '/me/locale' => ['put' => [AuthError::TokenInvalid]],
+        self::PREFIX . '/me/theme' => ['put' => [AuthError::TokenInvalid]],
     ];
 
     public function __construct(

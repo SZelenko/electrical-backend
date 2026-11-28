@@ -12,6 +12,7 @@ use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\Entity\User;
 use App\State\Auth\MeProvider;
 use App\State\Auth\UpdateLocaleProcessor;
+use App\State\Auth\UpdateThemeProcessor;
 use App\State\Auth\UpdateTwoFactorProcessor;
 
 #[ApiResource(
@@ -51,6 +52,19 @@ use App\State\Auth\UpdateTwoFactorProcessor;
                 summary: 'Sets the interface language of the current user (`uk` or `en`).',
             ),
         ),
+        new Put(
+            uriTemplate: '/me/theme',
+            formats: ['json'],
+            security: "is_granted('ROLE_USER')",
+            input: ThemeSettings::class,
+            collectDenormalizationErrors: true,
+            read: false,
+            processor: UpdateThemeProcessor::class,
+            openapi: new OpenApiOperation(
+                tags: ['Me'],
+                summary: 'Sets the UI theme (mode and palette, both required) of the current user.',
+            ),
+        ),
     ],
 )]
 final class Me
@@ -61,10 +75,20 @@ final class Me
         public bool $emailVerified,
         public bool $twoFactorEnabled,
         public ?string $locale,
+        public ?string $themeMode,
+        public ?string $themePalette,
     ) {}
 
     public static function fromUser(User $user): self
     {
-        return new self($user->id->toRfc4122(), $user->email, $user->isEmailVerified, $user->twoFactorEnabled, $user->locale?->value);
+        return new self(
+            id: $user->id->toRfc4122(),
+            email: $user->email,
+            emailVerified: $user->isEmailVerified,
+            twoFactorEnabled: $user->twoFactorEnabled,
+            locale: $user->locale?->value,
+            themeMode: $user->themeMode?->value,
+            themePalette: $user->themePalette?->value,
+        );
     }
 }

@@ -37,6 +37,14 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(length: 8, nullable: true, enumType: UserLocale::class)]
     public private(set) ?UserLocale $locale = null;
 
+    /** UI theme mode; null = never chosen. Always set together with the palette. */
+    #[ORM\Column(length: 16, nullable: true, enumType: ThemeMode::class)]
+    public private(set) ?ThemeMode $themeMode = null;
+
+    /** UI theme palette; null = never chosen. Always set together with the mode. */
+    #[ORM\Column(length: 16, nullable: true, enumType: ThemePalette::class)]
+    public private(set) ?ThemePalette $themePalette = null;
+
     #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE)]
     public private(set) \DateTimeImmutable $createdAt;
 
@@ -99,5 +107,11 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function changeLocale(UserLocale $locale): void
     {
         $this->locale = $locale;
+    }
+
+    public function changeTheme(ThemeMode $mode, ThemePalette $palette): void
+    {
+        $this->themeMode = $mode;
+        $this->themePalette = $palette;
     }
 }
