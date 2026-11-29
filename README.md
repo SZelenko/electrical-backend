@@ -92,6 +92,26 @@ PHP `post_max_size` / `upload_max_filesize` (6M, `kube/php/php-fpm.ini`) apply t
 
 The Traefik ingress sets no body limit: its buffering middleware broke empty-body responses (CORS preflight → 500).
 
+## One-time codes (`HASH_ONE_TIME_CODE`)
+
+The 8-character one-time codes sent by email for 2FA are stored hashed (HMAC keyed by `OTP_HMAC_KEY`) by default.
+
+* `HASH_ONE_TIME_CODE=true` (default; `.env.dist`, chart value `hashOneTimeCode: true`): codes are stored as HMAC hashes.
+* `HASH_ONE_TIME_CODE=false`: codes are stored in plain text. Anyone with read access to the database (backups, DB
+  admins, the NodePort) can then use the codes. Strongly discouraged in shared or production environments; using it
+  there is an accepted risk. With `false`, pod logs or log shipping may contain codes if a DB error on `one_time_code`
+  is logged.
+* Only `true` / `false` are valid (also `1` / `0`, case-insensitive). Any other value makes every endpoint that issues or checks a code fail with 500 (a logged
+  `InvalidArgumentException`); other endpoints keep working.
+* Changing the value invalidates codes issued under the other mode: codes already issued are not accepted after the
+  switch.
+
+Where it is set: `.env` / `.env.local` for runs outside the cluster; in the pod from the chart value `hashOneTimeCode`
+in `values.yaml` (the pod environment overrides `.env`). The test env pins it to `true` (`.env.test` and
+`phpunit.dist.xml`), so tests do not depend on the local setting.
+
+Apply a changed chart value with `helm upgrade` (see Chart lifecycle).
+
 ## Chart lifecycle
 ```shell
 helm upgrade electrical-api ./kube/chart -f values.yaml   # apply chart changes

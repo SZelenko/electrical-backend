@@ -27,4 +27,9 @@
       name: {{.Values.otpSecretName}}
       key: OTP_HMAC_KEY
 {{- end }}
+{{- if not (kindIs "bool" .Values.hashOneTimeCode) }}
+{{- fail "hashOneTimeCode must be true or false" }}
+{{- end }}
+- name: HASH_ONE_TIME_CODE
+  value: {{ .Values.hashOneTimeCode | toString | quote }}
 {{- end }}

@@ -35,7 +35,11 @@ class OneTimeCode
     #[ORM\Column(length: 32, enumType: OneTimeCodePurpose::class)]
     public private(set) OneTimeCodePurpose $purpose;
 
-    #[ORM\Column(length: 64, options: ['fixed' => true])]
+    /**
+     * HMAC-SHA256 hex of the code, or the plain code when HASH_ONE_TIME_CODE=false (see OtpCodec).
+     * No format check in the database: the application is the only writer.
+     */
+    #[ORM\Column(length: 64)]
     public private(set) string $codeHash;
 
     #[ORM\Column(length: 64, nullable: true, options: ['fixed' => true])]

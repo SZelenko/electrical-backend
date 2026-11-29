@@ -20,6 +20,8 @@ postgres:
 # Secret with the JWT key pair and passphrase (created manually, never committed)
 jwtSecretName: electrical-api-jwt
 otpSecretName: electrical-api-secrets
+# Hash one-time codes (HMAC, true) or store them in plain text (false)
+hashOneTimeCode: true
 
 # PDF renderer (Gotenberg): ClusterIP only, reachable from the API pods only (NetworkPolicy)
 gotenberg:
