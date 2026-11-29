@@ -82,6 +82,16 @@ Inside the pod `sf` is an alias for `bin/console`, and `make check`, `make fix`,
 PostgreSQL data lives in `data/postgres/` (gitignored). The PG18 image keeps data under `/var/lib/postgresql/18/docker`,
 so the volume is mounted at `/var/lib/postgresql`.
 
+## Request body limit
+
+The request body limit is 6 MiB. nginx enforces it for every method, including chunked bodies, and is the point that answers oversized requests with `413` (`client_max_body_size 6m` in `kube/chart/templates/configmap.yaml` and `kube/nginx/default.conf.template`).
+
+PHP `post_max_size` / `upload_max_filesize` (6M, `kube/php/php-fpm.ini`) apply to POST bodies only. They do not guard PUT `/panels/{id}/content`; exceeding them yields an empty body, not a `413`.
+
+`POST /panels/{id}/pdf` is additionally checked against `Content-Length` by `src/EventListener/Panel/PdfExportListener.php`.
+
+The Traefik ingress sets no body limit: its buffering middleware broke empty-body responses (CORS preflight → 500).
+
 ## Chart lifecycle
 ```shell
 helm upgrade electrical-api ./kube/chart -f values.yaml   # apply chart changes

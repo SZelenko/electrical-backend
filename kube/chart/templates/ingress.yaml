@@ -3,7 +3,6 @@ kind: Ingress
 metadata:
     name: {{.Values.serviceName}}-ingress
     annotations:
-        traefik.ingress.kubernetes.io/router.middlewares: {{.Release.Namespace}}-{{.Values.serviceName}}-body-limit@kubernetescrd
         traefik.ingress.kubernetes.io/service.serverstransport: {{.Release.Namespace}}-{{.Values.serviceName}}@kubernetescrd
         {{- if and .Values.tlsSecretName .Values.httpsRedirect }}
         traefik.ingress.kubernetes.io/router.entrypoints: websecure
