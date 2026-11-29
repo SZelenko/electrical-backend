@@ -12,7 +12,7 @@ namespace App\Tests\Support;
  * @phpstan-type InputCable array{id: string, label: string, voltage: float|int, frequency: float|int, crossSection: float|int, wires: list<CableWire>}
  * @phpstan-type OutputCable array{id: string, label: string, description: string, load: string, wires: list<CableWire>}
  * @phpstan-type Pole array{transit: bool}
- * @phpstan-type Element array{kind: string, id: string, offsetModules: int, widthModules: int, label: string, marking: string, sidesSwapped: bool, on: bool|null, poles: list<Pole>|null, state: string|null, style: string|null}
+ * @phpstan-type Element array{kind: string, id: string, offsetModules: int, widthModules: int, label: string, marking: string, sidesSwapped: bool, on: bool|null, poles: list<Pole>|null, state: string|null, style: string|null, accessoryType?: string|null, phases?: int|null}
  * @phpstan-type Block array{id: string, offsetModules: int, widthModules: int, terminalCount: int, colour: string|null, label: string}
  * @phpstan-type Busbar array{id: string, type: string, colour: string|null, firstElementId: string, count: int}
  * @phpstan-type Rail array{id: string, spacingMm: float|int, elements: list<Element>, terminalBlocks: list<Block>, busbars: list<Busbar>}

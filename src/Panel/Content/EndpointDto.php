@@ -11,9 +11,9 @@ use App\Entity\Panel\TerminalSide;
 
 /**
  * One end of a panel wire, a union discriminated by `kind`:
- * `pole` = elementId + poleIndex + side (devices and ATS; ATS inputs 0..3, outputs 0..1);
+ * `pole` = elementId + poleIndex + side (devices, ATS and accessories; ATS poleIndex is a role index: 1-phase inputs 0..3 and outputs 0..1, 3-phase inputs 0..7 and outputs 0..3; side `coil` = A1 (0) / A2 (1) of a contactor or impulse relay; accessories: poleIndex is the role index 0=L/L1, 1=L2, 2=L3, 3=N, 4=PE);
  * `terminal` = terminalBlockId + terminalIndex + contactSide (top/bottom on a terminal-row block,
- * left/right on a rail block); `cableWire` = cableWireId; `busbar` = busbarId + feedIndex (0 = L, 1 = N of an LN busbar). Fields of the other kinds must be absent or null.
+ * left/right on a rail block); `cableWire` = cableWireId; `busbar` = busbarId + feedIndex (role: 0 = L/L1, 1 = N, 2 = L2, 3 = L3; allowed roles per busbar type: L [0], LN [0, 1], L3 [0, 2, 3], L3N [0, 2, 3, 1]). Fields of the other kinds must be absent or null.
  */
 final readonly class EndpointDto
 {

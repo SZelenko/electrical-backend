@@ -67,6 +67,10 @@ final readonly class BusbarCoverage
                 $reason = BusbarCoverageReason::Gap;
                 break;
             }
+            if (true === $item->style?->hasCoil()) {
+                $reason = BusbarCoverageReason::CoilDevice;
+                break;
+            }
             $devices[] = $previous = $item;
         }
         if (BusbarCoverageReason::None === $reason && !array_all($devices, static fn(ElementDto $d): bool => $d->sidesSwapped === $devices[0]->sidesSwapped)) {

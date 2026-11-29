@@ -616,8 +616,8 @@ final class TerminalRowAndAtsTest extends PanelApiTestCase
         yield 'block colour is unknown' => [static function (Doc $c): void {
             $c->set('terminalRow.0.colour', 'purple');
         }, 'content.terminalRow[0].colour'];
-        yield 'block colour is grey as a string' => [static function (Doc $c): void {
-            $c->set('terminalRow.0.colour', 'grey');
+        yield 'block colour is gray (not a palette name)' => [static function (Doc $c): void {
+            $c->set('terminalRow.0.colour', 'gray');
         }, 'content.terminalRow[0].colour'];
         yield 'block label is a number' => [static function (Doc $c): void {
             $c->set('terminalRow.0.label', 5);

@@ -106,8 +106,8 @@ final class BusbarContentTest extends PanelApiTestCase
         yield 'colour is unknown' => [static function (Doc $c): void {
             $c->set('rails.0.busbars.0.colour', 'purple');
         }, 'content.rails[0].busbars[0].colour'];
-        yield 'colour is grey as a string' => [static function (Doc $c): void {
-            $c->set('rails.0.busbars.0.colour', 'grey');
+        yield 'colour is gray (not a palette name)' => [static function (Doc $c): void {
+            $c->set('rails.0.busbars.0.colour', 'gray');
         }, 'content.rails[0].busbars[0].colour'];
         yield 'colour is a number' => [static function (Doc $c): void {
             $c->set('rails.0.busbars.0.colour', 5);
@@ -352,7 +352,7 @@ final class BusbarContentTest extends PanelApiTestCase
         yield 'anchor is an ATS' => [static function (Doc $c) use ($set): void {
             $c->append('rails.0.elements', B::ats(37, 8, 2));
             $set($c, [B::busbar(60, 37, 2)]);
-        }, 'content.rails[0].busbars[0].firstElementId', 'Must refer to a device, not an ATS.', B::uuid(60)];
+        }, 'content.rails[0].busbars[0].firstElementId', 'Must refer to a device, not an ATS or an accessory.', B::uuid(60)];
         yield 'fewer devices than the count until the rail end' => [static function (Doc $c) use ($set): void {
             $c->set('rails.0.terminalBlocks', []);
             $c->set('wires', [B::wire(41, B::cableWireEnd(12), B::cableWireEnd(13))]);

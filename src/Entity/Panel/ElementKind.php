@@ -9,4 +9,5 @@ enum ElementKind: string
 {
     case Device = 'device';
     case Ats = 'ats';
+    case Accessory = 'accessory';
 }

@@ -7,6 +7,8 @@ namespace App\Panel;
 use App\Entity\Panel\AtsState;
 use App\Entity\Panel\BusbarType;
 use App\Entity\Panel\ElementKind;
+use App\Panel\Content\BusbarDto;
+use App\Panel\Content\ElementDto;
 use App\Panel\Content\EndpointDto;
 use App\Panel\Content\TerminalBlockDto;
 use App\Panel\Content\PanelContent;
@@ -17,14 +19,47 @@ use App\Panel\Content\ShortCircuitGroup;
  *
  * Every wire of every input cable is a separate source potential. Panel wires join their two
  * endpoints, a device pole joins its input and output terminal when the device is on or the pole
- * is transit, an ATS joins out1-in1 and out2-in2 in state A, out1-in3 and out2-in4 in state B and
- * nothing when off (it never joins sources A and B itself), a terminal block (on a rail or in the
- * terminal row) joins all its terminals, and a busbar joins its feed L to pole 0 (LN: feed N to pole 1,
- * only for devices with at least two poles) of the input of every device it covers. A short circuit is any connected group holding two or more
+ * is transit, an ATS joins output i with input A[i] (state A) or B[i] (state B), nothing when off (1-phase: A = [0, 1], B = [2, 3]; 3-phase: A = [0, 1, 4, 5], B = [2, 3, 6, 7]) (it never joins sources A and B itself), an accessory and a coil terminal join nothing, a terminal block (on a rail or in the
+ * terminal row) joins all its terminals, and a busbar joins its feeds to the device inputs (L/LN: L to pole 0, N to pole 1 of devices with at least two
+ * poles; L3/L3N: per-device phase rotation, see {@see joinRotatingBusbar()}). A short circuit is any connected group holding two or more
  * different sources. Colours, the sides-swapped flag and the contact side play no part.
  */
 final readonly class ShortCircuitChecker
 {
+    /** ATS output i joins input ATS_INPUTS_A[i] in state A and ATS_INPUTS_B[i] in state B (role indexes). */
+    private const array ATS_INPUTS_A = [0, 1, 4, 5];
+    private const array ATS_INPUTS_B = [2, 3, 6, 7];
+
+    /**
+     * L3 / L3N: a phase counter runs over the covered devices; per device the poles take the next
+     * phases and the last pole of a 2- or 4-pole device is N (feed 1 on L3N, unjoined on L3).
+     *
+     * @param list<ElementDto>             $devices covered devices in order
+     * @param \Closure(string, string): void $union
+     */
+    private function joinRotatingBusbar(BusbarDto $busbar, array $devices, \Closure $union): void
+    {
+        $k = 0;
+        $phaseFeeds = $busbar->type->phaseFeeds();
+        foreach ($devices as $device) {
+            $poles = \count($device->poles ?? []);
+            $phasePoles = $poles >= 3 ? 3 : 1;
+            for ($pole = 0; $pole < $phasePoles; ++$pole) {
+                $feed = $phaseFeeds[($k + $pole) % 3];
+                $union("b:{$busbar->id}:$feed", "p:{$device->id}:$pole:input");
+            }
+            $k += $phasePoles;
+            $neutralPole = match ($poles) {
+                2 => 1,
+                4 => 3,
+                default => null,
+            };
+            if (null !== $neutralPole && $busbar->type->hasNeutral()) {
+                $union("b:{$busbar->id}:1", "p:{$device->id}:$neutralPole:input");
+            }
+        }
+    }
+
     /** @return list<ShortCircuitGroup> groups sorted by their first source id */
     public function check(PanelContent $content): array
     {
@@ -77,9 +112,11 @@ final readonly class ShortCircuitChecker
         foreach ($content->rails as $rail) {
             foreach ($rail->elements as $element) {
                 if (ElementKind::Ats === $element->kind) {
+                    // Output i joins input A[i] / B[i], cut to the output count (2 or 4).
+                    $outputCount = 3 === $element->phases ? ElementTerminals::ATS_OUTPUTS_3P : ElementTerminals::ATS_OUTPUTS;
                     $inputs = match ($element->state) {
-                        AtsState::A => [0, 1],
-                        AtsState::B => [2, 3],
+                        AtsState::A => \array_slice(self::ATS_INPUTS_A, 0, $outputCount),
+                        AtsState::B => \array_slice(self::ATS_INPUTS_B, 0, $outputCount),
                         // null is unreachable after validation (an ATS always has a state); treated as off
                         AtsState::Off, null => [],
                     };
@@ -88,6 +125,11 @@ final readonly class ShortCircuitChecker
                     }
                     continue;
                 }
+                if (ElementKind::Device !== $element->kind) {
+                    // An accessory conducts nothing (no unions); only wires attached to its terminals join nodes.
+                    continue;
+                }
+                // Coil terminals (side coil) are never unioned either; only the pole loop below joins nodes.
                 foreach ($element->poles ?? [] as $index => $pole) {
                     if ($element->on || $pole->transit) {
                         $union("p:{$element->id}:$index:input", "p:{$element->id}:$index:output");
@@ -99,8 +141,13 @@ final readonly class ShortCircuitChecker
             }
             $railItems = BusbarCoverage::railItems($rail);
             foreach ($rail->busbars as $busbar) {
-                // The content is valid here; poles 2 and 3 are never joined, sidesSwapped is irrelevant.
-                foreach (BusbarCoverage::walk($railItems, $busbar)->devices as $device) {
+                // The content is valid here; sidesSwapped is irrelevant.
+                $devices = BusbarCoverage::walk($railItems, $busbar)->devices;
+                if ($busbar->type->rotates()) {
+                    $this->joinRotatingBusbar($busbar, $devices, $union);
+                    continue;
+                }
+                foreach ($devices as $device) {
                     $union("b:{$busbar->id}:0", "p:{$device->id}:0:input");
                     if (BusbarType::LN === $busbar->type && \count($device->poles ?? []) >= 2) {
                         $union("b:{$busbar->id}:1", "p:{$device->id}:1:input");

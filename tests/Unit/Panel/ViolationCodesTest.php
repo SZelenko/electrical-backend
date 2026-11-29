@@ -30,6 +30,13 @@ final class ViolationCodesTest extends TestCase
         'name.invalid_encoding', 'name.blank', 'name.surrounding_whitespace', 'name.control_characters', 'name.too_long',
     ];
 
+    /**
+     * Codes that stay in `violation-codes.json` (codes are never removed) but that the validator no longer emits:
+     * an ATS now has `phases`, so `ats.phases_forbidden` is gone. They are exempt from "every documented code is
+     * emitted" and must really stay unemitted (testDeprecatedCodeIsNotEmittedError).
+     */
+    private const array DEPRECATED_NOT_EMITTED = ['ats.phases_forbidden'];
+
     /** @return iterable<string, array{string, string, array<string, scalar>}> invalid-case name, code, parameters */
     public static function representativeViolations(): iterable
     {
@@ -98,6 +105,53 @@ final class ViolationCodesTest extends TestCase
         yield 'busbar already covered' => ['two busbars cover the same device (partial overlap)', 'busbar.already_covered', []];
         yield 'busbar count 61' => ['busbar count 61', 'value.out_of_range', ['min' => 2, 'max' => 60]];
 
+        // coil devices, accessories and their terminals (keys start with "coil/accessory: ": the functional test reuses them)
+        yield 'coil/accessory: contactor 8 poles' => ['contactor with 8 poles on 2 modules', 'device.pole_count_coil', ['max' => 7]];
+        yield 'coil/accessory: impulse relay 4 poles' => ['impulse relay with 4 poles on 1 module', 'device.pole_count_coil', ['max' => 3]];
+        yield 'coil/accessory: contactor 0 poles' => ['contactor without poles', 'device.pole_count_coil', ['max' => 7]];
+        yield 'coil/accessory: device accessoryType' => ['device with an accessory type', 'device.accessory_type_forbidden', []];
+        yield 'coil/accessory: device phases' => ['device with phases', 'device.phases_forbidden', []];
+        yield 'coil/accessory: ATS accessoryType' => ['ATS with an accessory type', 'ats.accessory_type_forbidden', []];
+        yield 'coil/accessory: ATS phases' => ['ATS with invalid phases', 'ats.phases_invalid', []];
+        yield 'coil/accessory: no type' => ['accessory without a type', 'accessory.type_required', []];
+        yield 'coil/accessory: spd without phases' => ['surge protector without phases', 'accessory.phases_required', []];
+        yield 'coil/accessory: lamp without phases' => ['lamp without phases', 'accessory.phases_required', []];
+        yield 'coil/accessory: socket with phases' => ['socket with phases', 'accessory.phases_forbidden', []];
+        yield 'coil/accessory: spd 2 phases' => ['surge protector with 2 phases', 'accessory.phases_invalid', []];
+        yield 'coil/accessory: lamp 0 phases' => ['lamp with 0 phases', 'accessory.phases_invalid', []];
+        yield 'coil/accessory: on' => ['accessory with on', 'accessory.on_forbidden', []];
+        yield 'coil/accessory: state' => ['accessory with a state', 'accessory.state_forbidden', []];
+        yield 'coil/accessory: style' => ['accessory with a style', 'accessory.style_forbidden', []];
+        yield 'coil/accessory: poles' => ['accessory with poles', 'accessory.poles_forbidden', []];
+        yield 'coil/accessory: coil on a breaker' => ['coil terminal on a breaker', 'endpoint.terminal_unknown', []];
+        yield 'coil/accessory: coil on an ATS' => ['coil terminal on an ATS', 'endpoint.terminal_unknown', []];
+        yield 'coil/accessory: coil on an accessory' => ['coil terminal on an accessory', 'endpoint.terminal_unknown', []];
+        yield 'coil/accessory: coil index 2' => ['coil terminal index 2', 'value.out_of_range', ['min' => 0, 'max' => 1]];
+        yield 'coil/accessory: lamp L2' => ['accessory terminal outside the table (L2 of a single-phase lamp)', 'endpoint.terminal_unknown', []];
+        yield 'coil/accessory: socket output' => ['output terminal on a socket', 'endpoint.terminal_unknown', []];
+        yield 'coil/accessory: lamp output' => ['output terminal on a lamp', 'endpoint.terminal_unknown', []];
+        yield 'coil/accessory: spd phase on output' => ['phase terminal on the output side of a surge protector', 'endpoint.terminal_unknown', []];
+        yield 'coil/accessory: busbar anchor contactor' => ['busbar anchor is a contactor', 'busbar.anchor_has_coil', []];
+        yield 'coil/accessory: busbar covers impulse relay' => ['busbar covers an impulse relay', 'busbar.coil_device', []];
+        yield 'coil/accessory: busbar covers accessory' => ['busbar covers an accessory', 'busbar.foreign_item', []];
+        yield 'coil/accessory: busbar anchor accessory' => ['busbar anchor is an accessory', 'busbar.anchor_not_device', []];
+
+        // three-phase modules (keys start with "three-phase: ": the functional test reuses them)
+        yield 'three-phase: L3 feed 1' => ['three-phase: L3 busbar feed index 1', 'endpoint.feed_unknown', []];
+        yield 'three-phase: L3 feed 1 (start endpoint)' => ['three-phase: L3 busbar start endpoint feed index 1', 'endpoint.feed_unknown', []];
+        yield 'three-phase: L3N feed 4' => ['three-phase: L3N busbar feed index 4', 'value.out_of_range', ['min' => 0, 'max' => 3]];
+        yield 'three-phase: L3 feed -1' => ['three-phase: L3 busbar feed index negative', 'value.out_of_range', ['min' => 0, 'max' => 3]];
+        yield 'three-phase: LN feed 2' => ['three-phase: LN busbar feed index 2', 'value.out_of_range', ['min' => 0, 'max' => 1]];
+        yield 'three-phase: ATS phases 5' => ['three-phase: ATS phases 5', 'ats.phases_invalid', []];
+        yield 'three-phase: ATS phases 0' => ['three-phase: ATS phases 0', 'ats.phases_invalid', []];
+        yield 'three-phase: ATS phases 2' => ['three-phase: ATS phases 2', 'ats.phases_invalid', []];
+        yield 'three-phase: 1-phase ATS input 4' => ['three-phase: ATS with explicit phases 1 input index 4', 'value.out_of_range', ['min' => 0, 'max' => 3]];
+        yield 'three-phase: 3-phase ATS input 8' => ['three-phase: 3-phase ATS input index 8', 'value.out_of_range', ['min' => 0, 'max' => 7]];
+        yield 'three-phase: 3-phase ATS output 4' => ['three-phase: 3-phase ATS output index 4', 'value.out_of_range', ['min' => 0, 'max' => 3]];
+        yield 'three-phase: 3-phase ATS width 1' => ['three-phase: 3-phase ATS 1 module wide', 'ats.too_narrow', ['min' => 2]];
+        yield 'three-phase: L3 mixed sides' => ['three-phase: L3 busbar over devices with mixed sidesSwapped', 'busbar.mixed_sides', []];
+        yield 'three-phase: L3N anchor contactor' => ['three-phase: L3N busbar anchored on a contactor', 'busbar.anchor_has_coil', []];
+
         yield 'self-loop on a pole terminal' => ['self-loop on a pole terminal', 'wire.same_ends', []];
         yield 'unknown element id' => ['unknown element id', 'endpoint.element_unknown', []];
         yield 'unknown terminal block id' => ['unknown terminal block id', 'endpoint.block_unknown', []];
@@ -132,7 +186,7 @@ final class ViolationCodesTest extends TestCase
     /** @return iterable<string, array{string}> */
     public static function documentedValidatorCodes(): iterable
     {
-        foreach (array_diff(array_keys(SharedFixtures::violationCodes()), self::OUTSIDE_THE_VALIDATOR) as $code) {
+        foreach (array_diff(array_keys(SharedFixtures::violationCodes()), self::OUTSIDE_THE_VALIDATOR, self::DEPRECATED_NOT_EMITTED) as $code) {
             yield $code => [$code];
         }
     }
@@ -142,6 +196,14 @@ final class ViolationCodesTest extends TestCase
     public function testDocumentedCodeIsEmittedError(string $code): void
     {
         self::assertContains($code, self::emittedCodes(), "No invalid case emits \"$code\".");
+    }
+
+    public function testDeprecatedCodeIsNotEmittedError(): void
+    {
+        foreach (self::DEPRECATED_NOT_EMITTED as $code) {
+            self::assertArrayHasKey($code, SharedFixtures::violationCodes(), 'Codes are never removed from the shared list.');
+            self::assertNotContains($code, self::emittedCodes(), "\"$code\" is deprecated and must not be emitted.");
+        }
     }
 
     public function testNoUndocumentedCodeIsEmittedError(): void

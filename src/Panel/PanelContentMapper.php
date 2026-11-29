@@ -104,8 +104,8 @@ final readonly class PanelContentMapper
             $rail = new DinRail(Uuid::fromString($railDto->id), $panel, $i, $railDto->spacingMm);
             $rails[] = $rail;
             foreach (self::values($railDto->elements) as $dto) {
-                $element = ElementKind::Ats === $dto->kind
-                    ? Element::ats(
+                $element = match ($dto->kind) {
+                    ElementKind::Ats => Element::ats(
                         Uuid::fromString($dto->id),
                         $rail,
                         $dto->offsetModules,
@@ -113,9 +113,10 @@ final readonly class PanelContentMapper
                         $dto->label,
                         $dto->marking,
                         $dto->state ?? throw new \LogicException('An ATS without a state passed validation.'),
+                        $dto->phases ?? 1,
                         $dto->sidesSwapped,
-                    )
-                    : Element::device(
+                    ),
+                    ElementKind::Device => Element::device(
                         Uuid::fromString($dto->id),
                         $rail,
                         $dto->offsetModules,
@@ -125,7 +126,19 @@ final readonly class PanelContentMapper
                         $dto->style ?? throw new \LogicException('A device without a style passed validation.'),
                         $dto->on ?? throw new \LogicException('A device without an on flag passed validation.'),
                         $dto->sidesSwapped,
-                    );
+                    ),
+                    ElementKind::Accessory => Element::accessory(
+                        Uuid::fromString($dto->id),
+                        $rail,
+                        $dto->offsetModules,
+                        $dto->widthModules,
+                        $dto->label,
+                        $dto->marking,
+                        $dto->accessoryType ?? throw new \LogicException('An accessory without a type passed validation.'),
+                        $dto->phases,
+                        $dto->sidesSwapped,
+                    ),
+                };
                 $elements[] = $elementById[$dto->id] = $element;
                 foreach (self::values($dto->poles ?? []) as $index => $poleDto) {
                     $poles[] = new ElementPole($element, $index, $poleDto->transit);
@@ -224,7 +237,7 @@ final readonly class PanelContentMapper
         $itemsByRail = [];
         foreach ($tree->elements as $element) {
             $id = $element->id->toRfc4122();
-            $isAts = ElementKind::Ats === $element->kind;
+            $isDevice = ElementKind::Device === $element->kind;
             $itemsByRail[$element->rail->id->toRfc4122()][] = [$element->offsetModules, new ElementDto(
                 $element->kind,
                 $id,
@@ -233,10 +246,12 @@ final readonly class PanelContentMapper
                 $element->label,
                 $element->marking,
                 $element->sidesSwapped,
-                $isAts ? null : $element->isOn,
-                $isAts ? null : ($polesByElement[$id] ?? []),
+                $isDevice ? $element->isOn : null,
+                $isDevice ? ($polesByElement[$id] ?? []) : null,
                 $element->atsState,
                 $element->style,
+                $element->accessoryType,
+                $element->phases,
             )];
         }
         /** @var array{top: list<array{int, TerminalBlockDto}>, bottom: list<array{int, TerminalBlockDto}>} $rowBlocks */

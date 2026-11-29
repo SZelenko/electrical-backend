@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Support;
 
+use App\Entity\Panel\AccessoryType;
 use App\Entity\Panel\AtsState;
 use App\Entity\Panel\CableSide;
 use App\Entity\Panel\BusbarType;
@@ -141,11 +142,37 @@ final class PanelContentBuilder
     }
 
     /**
-     * An ATS (kind `ats`; `on` and `poles` null).
+     * An accessory (kind `accessory`; `on`, `poles`, `state` and `style` null). `phases` is 1 or 3 for
+     * `spd` / `lamp` and null for a `socket`; the response always carries both new keys.
      *
      * @return Element
      */
-    public static function ats(int $id, int $offset = 0, int $width = 2, string $state = 'A', string $label = 'ATS', string $marking = 'AB'): array
+    public static function accessory(int $id, int $offset = 0, int $width = 1, string $type = 'lamp', ?int $phases = 1, string $label = 'H1', string $marking = ''): array
+    {
+        return [
+            'kind' => 'accessory',
+            'id' => self::uuid($id),
+            'offsetModules' => $offset,
+            'widthModules' => $width,
+            'label' => $label,
+            'marking' => $marking,
+            'sidesSwapped' => false,
+            'on' => null,
+            'poles' => null,
+            'state' => null,
+            'style' => null,
+            'accessoryType' => $type,
+            'phases' => $phases,
+        ];
+    }
+
+    /**
+     * An ATS (kind `ats`; `on` and `poles` null). `phases` is omitted from the payload when null (an old client);
+     * pass `[...B::ats(...), 'phases' => null]` for an explicit null.
+     *
+     * @return Element
+     */
+    public static function ats(int $id, int $offset = 0, int $width = 2, string $state = 'A', string $label = 'ATS', string $marking = 'AB', ?int $phases = null): array
     {
         return [
             'kind' => 'ats',
@@ -159,7 +186,7 @@ final class PanelContentBuilder
             'poles' => null,
             'state' => $state,
             'style' => null,
-        ];
+        ] + (null === $phases ? [] : ['phases' => $phases]);
     }
 
     /**
@@ -204,6 +231,26 @@ final class PanelContentBuilder
     public static function poleEnd(int $elementId, int $poleIndex = 0, string $side = 'input'): array
     {
         return ['kind' => 'pole', 'elementId' => self::uuid($elementId), 'poleIndex' => $poleIndex, 'side' => $side, 'contactSide' => null];
+    }
+
+    /**
+     * A coil terminal of a contactor / impulse relay: index 0 = A1, 1 = A2.
+     *
+     * @return Endpoint
+     */
+    public static function coilEnd(int $elementId, int $index = 0): array
+    {
+        return self::poleEnd($elementId, $index, 'coil');
+    }
+
+    /**
+     * A terminal of an accessory by role index (0 = L / L1, 1 = L2, 2 = L3, 3 = N, 4 = PE).
+     *
+     * @return Endpoint
+     */
+    public static function accessoryEnd(int $elementId, int $role, string $side = 'input'): array
+    {
+        return self::poleEnd($elementId, $role, $side);
     }
 
     /** @return Endpoint */
@@ -347,6 +394,8 @@ final class PanelContentBuilder
                     $poles,
                     null === $e['state'] ? null : AtsState::from($e['state']),
                     null === $e['style'] ? null : DeviceStyle::from($e['style']),
+                    isset($e['accessoryType']) ? AccessoryType::from($e['accessoryType']) : null,
+                    $e['phases'] ?? null,
                 );
             }
             $blocks = [];

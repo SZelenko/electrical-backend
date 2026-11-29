@@ -9,7 +9,7 @@ use App\Entity\Panel\BusbarType;
 use App\Entity\Panel\WireColour;
 
 /**
- * A busbar on the input edge of `count` consecutive devices of its rail, starting at the device
+ * A busbar (type L, LN, L3 or L3N) on the input edge of `count` consecutive devices of its rail, starting at the device
  * `firstElementId` (the anchor) and going right.
  */
 final readonly class BusbarDto

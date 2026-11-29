@@ -13,4 +13,5 @@ enum BusbarCoverageReason
     case ForeignItem;
     case Gap;
     case MixedSides;
+    case CoilDevice;
 }

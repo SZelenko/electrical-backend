@@ -65,7 +65,7 @@ final class PanelContentOpenApiTest extends ApiTestCase
 
         self::assertSame(['id', 'offsetModules', 'widthModules', 'terminalCount', 'colour', 'label'], $schema['required']);
         self::assertSame(['string', 'null'], $schema['properties']['colour']['type']);
-        self::assertSame(['black', 'brown', 'red', 'blue', 'green-yellow', null], $schema['properties']['colour']['enum']);
+        self::assertSame(['black', 'brown', 'red', 'blue', 'grey', 'green-yellow', null], $schema['properties']['colour']['enum']);
         self::assertSame('string', $schema['properties']['label']['type']);
     }
 
@@ -75,13 +75,16 @@ final class PanelContentOpenApiTest extends ApiTestCase
 
         self::assertContains('kind', $schema['required']);
         self::assertContains('state', $schema['required']);
-        self::assertSame(['device', 'ats'], $schema['properties']['kind']['enum']);
+        self::assertSame(['device', 'ats', 'accessory'], $schema['properties']['kind']['enum']);
         self::assertSame(['A', 'B', 'off', null], $schema['properties']['state']['enum']);
         self::assertContains('style', $schema['required']);
         self::assertSame(['string', 'null'], $schema['properties']['style']['type']);
-        self::assertSame(['breaker', 'rcd', 'voltageRelay', null], $schema['properties']['style']['enum']);
+        self::assertSame(['breaker', 'rcd', 'voltageRelay', 'rcbo', 'switch', 'contactor', 'impulseRelay', null], $schema['properties']['style']['enum']);
         self::assertSame(['boolean', 'null'], $schema['properties']['on']['type']);
         self::assertSame(['array', 'null'], $schema['properties']['poles']['type']);
+        self::assertSame(['spd', 'socket', 'lamp', null], $schema['properties']['accessoryType']['enum']);
+        self::assertNotContains('accessoryType', $schema['required'], 'Optional in requests (old clients).');
+        self::assertNotContains('phases', $schema['required'], 'Optional in requests (old clients).');
     }
 
     public function testEndpointSchemaHasContactSideSuccess(): void
@@ -123,8 +126,8 @@ final class PanelContentOpenApiTest extends ApiTestCase
 
         self::assertSame(['id', 'type', 'colour', 'firstElementId', 'count'], $schema['required']);
         self::assertSame(['string', 'null'], $schema['properties']['colour']['type']);
-        self::assertSame(['black', 'brown', 'red', 'blue', 'green-yellow', null], $schema['properties']['colour']['enum']);
-        self::assertSame(['L', 'LN'], $schema['properties']['type']['enum']);
+        self::assertSame(['black', 'brown', 'red', 'blue', 'grey', 'green-yellow', null], $schema['properties']['colour']['enum']);
+        self::assertSame(['L', 'LN', 'L3', 'L3N'], $schema['properties']['type']['enum']);
         self::assertSame('integer', $schema['properties']['count']['type']);
     }
 

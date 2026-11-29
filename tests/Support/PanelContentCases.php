@@ -622,6 +622,179 @@ final class PanelContentCases
         yield 'wire id equals the rail id' => [self::mutated(static function (Doc $c): void {
             $c->set('wires.2.id', B::uuid(30));
         }), 'content.wires[2].id', B::uuid(30)];
+
+        // --- coil devices, accessories, coil / accessory terminals
+        yield 'contactor with 8 poles on 2 modules' => [self::mutated(static function (Doc $c): void {
+            $c->set('rails.0.elements.0.style', 'contactor');
+            $c->set('rails.0.elements.0.poles', array_fill(0, 8, ['transit' => false]));
+        }), 'content.rails[0].elements[0].poles', B::uuid(31)];
+        yield 'impulse relay with 4 poles on 1 module' => [self::mutated(static function (Doc $c): void {
+            $c->set('rails.0.elements.0.style', 'impulseRelay');
+            $c->set('rails.0.elements.0.widthModules', 1);
+            $c->set('rails.0.elements.0.poles', array_fill(0, 4, ['transit' => false]));
+        }), 'content.rails[0].elements[0].poles', B::uuid(31)];
+        yield 'contactor without poles' => [self::mutated(static function (Doc $c): void {
+            $c->set('rails.0.elements.0.style', 'contactor');
+            $c->set('rails.0.elements.0.poles', []);
+            $c->set('wires', []);
+        }), 'content.rails[0].elements[0].poles', B::uuid(31)];
+        yield 'device with an accessory type' => [self::mutated(static function (Doc $c): void {
+            $c->set('rails.0.elements.0.accessoryType', 'lamp');
+        }), 'content.rails[0].elements[0].accessoryType', B::uuid(31)];
+        yield 'device with phases' => [self::mutated(static function (Doc $c): void {
+            $c->set('rails.0.elements.0.phases', 1);
+        }), 'content.rails[0].elements[0].phases', B::uuid(31)];
+        yield 'ATS with an accessory type' => [self::mutated(static function (Doc $c): void {
+            $ats = B::ats(33, 10, 2);
+            $ats['accessoryType'] = 'spd';
+            $c->append('rails.0.elements', $ats);
+        }), 'content.rails[0].elements[1].accessoryType', B::uuid(33)];
+        yield 'ATS with invalid phases' => [self::mutated(static function (Doc $c): void {
+            $ats = B::ats(33, 10, 2);
+            $ats['phases'] = 5;
+            $c->append('rails.0.elements', $ats);
+        }), 'content.rails[0].elements[1].phases', B::uuid(33)];
+
+        yield 'accessory without a type' => [self::mutated(static function (Doc $c): void {
+            $c->append('rails.0.elements', [...B::accessory(33, 8, 1, 'lamp', 1), 'accessoryType' => null]);
+        }), 'content.rails[0].elements[1].accessoryType', B::uuid(33)];
+        yield 'surge protector without phases' => [self::mutated(static function (Doc $c): void {
+            $c->append('rails.0.elements', B::accessory(33, 8, 2, 'spd', null));
+        }), 'content.rails[0].elements[1].phases', B::uuid(33)];
+        yield 'lamp without phases' => [self::mutated(static function (Doc $c): void {
+            $c->append('rails.0.elements', B::accessory(33, 8, 1, 'lamp', null));
+        }), 'content.rails[0].elements[1].phases', B::uuid(33)];
+        yield 'socket with phases' => [self::mutated(static function (Doc $c): void {
+            $c->append('rails.0.elements', B::accessory(33, 8, 3, 'socket', 1));
+        }), 'content.rails[0].elements[1].phases', B::uuid(33)];
+        yield 'surge protector with 2 phases' => [self::mutated(static function (Doc $c): void {
+            $c->append('rails.0.elements', B::accessory(33, 8, 2, 'spd', 2));
+        }), 'content.rails[0].elements[1].phases', B::uuid(33)];
+        yield 'lamp with 0 phases' => [self::mutated(static function (Doc $c): void {
+            $c->append('rails.0.elements', B::accessory(33, 8, 1, 'lamp', 0));
+        }), 'content.rails[0].elements[1].phases', B::uuid(33)];
+        yield 'accessory with on' => [self::mutated(static function (Doc $c): void {
+            $c->append('rails.0.elements', [...B::accessory(33, 8, 1), 'on' => true]);
+        }), 'content.rails[0].elements[1].on', B::uuid(33)];
+        yield 'accessory with a state' => [self::mutated(static function (Doc $c): void {
+            $c->append('rails.0.elements', [...B::accessory(33, 8, 1), 'state' => 'A']);
+        }), 'content.rails[0].elements[1].state', B::uuid(33)];
+        yield 'accessory with a style' => [self::mutated(static function (Doc $c): void {
+            $c->append('rails.0.elements', [...B::accessory(33, 8, 1), 'style' => 'breaker']);
+        }), 'content.rails[0].elements[1].style', B::uuid(33)];
+        yield 'accessory with poles' => [self::mutated(static function (Doc $c): void {
+            $c->append('rails.0.elements', [...B::accessory(33, 8, 1), 'poles' => [['transit' => false]]]);
+        }), 'content.rails[0].elements[1].poles', B::uuid(33)];
+
+        yield 'coil terminal on a breaker' => [self::mutated(static function (Doc $c): void {
+            $c->set('wires.0.end', B::coilEnd(31, 0));
+        }), 'content.wires[0].end', B::uuid(40)];
+        yield 'coil terminal on an ATS' => [self::mutated(static function (Doc $c): void {
+            $c->append('rails.0.elements', B::ats(33, 10, 2));
+            $c->set('wires.0.end', B::coilEnd(33, 0));
+        }), 'content.wires[0].end', B::uuid(40)];
+        yield 'coil terminal on an accessory' => [self::mutated(static function (Doc $c): void {
+            $c->append('rails.0.elements', B::accessory(33, 8, 1));
+            $c->set('wires.0.end', B::coilEnd(33, 0));
+        }), 'content.wires[0].end', B::uuid(40)];
+        yield 'coil terminal index 2' => [self::mutated(static function (Doc $c): void {
+            $c->set('rails.0.elements.0.style', 'contactor');
+            $c->set('wires.0.end', B::coilEnd(31, 2));
+        }), 'content.wires[0].end.poleIndex', B::uuid(40)];
+        yield 'accessory terminal outside the table (L2 of a single-phase lamp)' => [self::mutated(static function (Doc $c): void {
+            $c->append('rails.0.elements', B::accessory(33, 8, 1, 'lamp', 1));
+            $c->set('wires.0.end', B::accessoryEnd(33, 1, 'input'));
+        }), 'content.wires[0].end', B::uuid(40)];
+        yield 'output terminal on a socket' => [self::mutated(static function (Doc $c): void {
+            $c->append('rails.0.elements', B::accessory(33, 8, 3, 'socket', null));
+            $c->set('wires.0.end', B::accessoryEnd(33, 4, 'output'));
+        }), 'content.wires[0].end', B::uuid(40)];
+        yield 'output terminal on a lamp' => [self::mutated(static function (Doc $c): void {
+            $c->append('rails.0.elements', B::accessory(33, 8, 1, 'lamp', 1));
+            $c->set('wires.0.end', B::accessoryEnd(33, 0, 'output'));
+        }), 'content.wires[0].end', B::uuid(40)];
+        yield 'phase terminal on the output side of a surge protector' => [self::mutated(static function (Doc $c): void {
+            $c->append('rails.0.elements', B::accessory(33, 8, 2, 'spd', 1));
+            $c->set('wires.0.end', B::accessoryEnd(33, 0, 'output'));
+        }), 'content.wires[0].end', B::uuid(40)];
+
+        yield 'busbar anchor is a contactor' => [self::mutated(static function (Doc $c): void {
+            self::withBusbarDevices($c);
+            $c->set('rails.0.elements.0.style', 'contactor');
+            $c->set('rails.0.busbars', [B::busbar(60, 33, 2)]);
+        }), 'content.rails[0].busbars[0].firstElementId', B::uuid(60)];
+        yield 'busbar covers an impulse relay' => [self::mutated(static function (Doc $c): void {
+            self::withBusbarDevices($c);
+            $c->set('rails.0.elements.1.style', 'impulseRelay');
+            $c->set('rails.0.busbars', [B::busbar(60, 33, 2)]);
+        }), 'content.rails[0].busbars[0].count', B::uuid(60)];
+        yield 'busbar covers an accessory' => [self::mutated(static function (Doc $c): void {
+            self::withBusbarDevices($c);
+            $c->set('rails.0.elements.1', B::accessory(34, 1, 1));
+            $c->set('rails.0.busbars', [B::busbar(60, 33, 2)]);
+        }), 'content.rails[0].busbars[0].count', B::uuid(60)];
+        yield 'busbar anchor is an accessory' => [self::mutated(static function (Doc $c): void {
+            self::withBusbarDevices($c);
+            $c->set('rails.0.elements.1', B::accessory(34, 1, 1));
+            $c->set('rails.0.busbars', [B::busbar(60, 34, 2)]);
+        }), 'content.rails[0].busbars[0].firstElementId', B::uuid(60)];
+
+        // --- three-phase modules: ATS phases, L3 / L3N feeds
+        yield 'three-phase: L3 busbar feed index 1' => [self::mutated(static function (Doc $c): void {
+            self::withBusbar($c, 'L3');
+            $c->set('wires.0.end', B::busbarEnd(60, 1));
+        }), 'content.wires[0].end.feedIndex', B::uuid(40)];
+        yield 'three-phase: L3N busbar feed index 4' => [self::mutated(static function (Doc $c): void {
+            self::withBusbar($c, 'L3N');
+            $c->set('wires.0.end', B::busbarEnd(60, 4));
+        }), 'content.wires[0].end.feedIndex', B::uuid(40)];
+        yield 'three-phase: L3 busbar feed index negative' => [self::mutated(static function (Doc $c): void {
+            self::withBusbar($c, 'L3');
+            $c->set('wires.0.end', B::busbarEnd(60, -1));
+        }), 'content.wires[0].end.feedIndex', B::uuid(40)];
+        yield 'three-phase: LN busbar feed index 2' => [self::mutated(static function (Doc $c): void {
+            self::withBusbar($c, 'LN');
+            $c->set('wires.0.end', B::busbarEnd(60, 2));
+        }), 'content.wires[0].end.feedIndex', B::uuid(40)];
+        yield 'three-phase: L3 busbar start endpoint feed index 1' => [self::mutated(static function (Doc $c): void {
+            self::withBusbar($c, 'L3');
+            $c->set('wires.0.start', B::busbarEnd(60, 1));
+            $c->set('wires.0.end', B::cableWireEnd(11));
+        }), 'content.wires[0].start.feedIndex', B::uuid(40)];
+        yield 'three-phase: ATS phases 5' => [self::mutated(static function (Doc $c): void {
+            $c->append('rails.0.elements', B::ats(33, 10, 2, phases: 5));
+        }), 'content.rails[0].elements[1].phases', B::uuid(33)];
+        yield 'three-phase: ATS phases 0' => [self::mutated(static function (Doc $c): void {
+            $c->append('rails.0.elements', B::ats(33, 10, 2, phases: 0));
+        }), 'content.rails[0].elements[1].phases', B::uuid(33)];
+        yield 'three-phase: ATS phases 2' => [self::mutated(static function (Doc $c): void {
+            $c->append('rails.0.elements', B::ats(33, 10, 2, phases: 2));
+        }), 'content.rails[0].elements[1].phases', B::uuid(33)];
+        yield 'three-phase: ATS with explicit phases 1 input index 4' => [self::mutated(static function (Doc $c): void {
+            $c->append('rails.0.elements', B::ats(33, 10, 2, phases: 1));
+            $c->append('wires', B::wire(50, B::cableWireEnd(11), B::poleEnd(33, 4, 'input')));
+        }), 'content.wires[3].end.poleIndex', B::uuid(50)];
+        yield 'three-phase: 3-phase ATS input index 8' => [self::mutated(static function (Doc $c): void {
+            $c->append('rails.0.elements', B::ats(33, 10, 4, phases: 3));
+            $c->append('wires', B::wire(50, B::cableWireEnd(11), B::poleEnd(33, 8, 'input')));
+        }), 'content.wires[3].end.poleIndex', B::uuid(50)];
+        yield 'three-phase: 3-phase ATS output index 4' => [self::mutated(static function (Doc $c): void {
+            $c->append('rails.0.elements', B::ats(33, 10, 4, phases: 3));
+            $c->append('wires', B::wire(50, B::cableWireEnd(11), B::poleEnd(33, 4, 'output')));
+        }), 'content.wires[3].end.poleIndex', B::uuid(50)];
+        yield 'three-phase: 3-phase ATS 1 module wide' => [self::mutated(static function (Doc $c): void {
+            $c->append('rails.0.elements', B::ats(33, 10, 1, phases: 3));
+        }), 'content.rails[0].elements[1].widthModules', B::uuid(33)];
+        yield 'three-phase: L3 busbar over devices with mixed sidesSwapped' => [self::mutated(static function (Doc $c): void {
+            self::withBusbarDevices($c);
+            $c->set('rails.0.elements.1.sidesSwapped', true);
+            $c->set('rails.0.busbars', [B::busbar(60, 33, 2, 'L3')]);
+        }), 'content.rails[0].busbars[0]', B::uuid(60)];
+        yield 'three-phase: L3N busbar anchored on a contactor' => [self::mutated(static function (Doc $c): void {
+            self::withBusbarDevices($c);
+            $c->set('rails.0.elements.0.style', 'contactor');
+            $c->set('rails.0.busbars', [B::busbar(60, 33, 2, 'L3N')]);
+        }), 'content.rails[0].busbars[0].firstElementId', B::uuid(60)];
     }
 
     /**
@@ -736,6 +909,50 @@ final class PanelContentCases
                 $c->append('wires', B::wire(70 + $i, B::cableWireEnd(21), B::poleEnd(33, $i, 'output')));
             }
         });
+        yield 'ATS three-phase in each state' => self::mutatedCase(static function (Doc $c): void {
+            $c->set('railWidthModules', 30);
+            $c->append('rails.0.elements', B::ats(33, 10, 4, 'A', phases: 3));
+            $c->append('rails.0.elements', B::ats(34, 14, 4, 'B', phases: 3));
+            $c->append('rails.0.elements', B::ats(35, 18, 2, 'off', '', '', phases: 3));
+            $c->append('rails.0.elements', B::ats(36, 20, 2, 'A', phases: 1));
+        });
+        yield 'ATS three-phase wired on all terminals' => self::mutatedCase(static function (Doc $c): void {
+            $c->append('rails.0.elements', B::ats(33, 10, 4, phases: 3));
+            foreach (range(0, 7) as $i) {
+                $c->append('wires', B::wire(60 + $i, B::cableWireEnd(11), B::poleEnd(33, $i, 'input')));
+            }
+            foreach (range(0, 3) as $i) {
+                $c->append('wires', B::wire(70 + $i, B::cableWireEnd(21), B::poleEnd(33, $i, 'output')));
+            }
+        });
+        yield 'ATS explicit phases 1 and null in one rail' => self::mutatedCase(static function (Doc $c): void {
+            $c->append('rails.0.elements', B::ats(33, 10, 2, phases: 1));
+            $c->append('rails.0.elements', [...B::ats(34, 12, 2), 'phases' => null]);
+        });
+        yield 'L3 and L3N busbars wired on every feed' => self::mutatedCase(static function (Doc $c): void {
+            self::withBusbarDevices($c);
+            $c->set('rails.0.elements.1.poles', array_fill(0, 4, ['transit' => false]));
+            $c->set('rails.0.elements.3.poles', array_fill(0, 3, ['transit' => false]));
+            $c->set('rails.0.busbars', [B::busbar(60, 33, 2, 'L3'), B::busbar(61, 35, 2, 'L3N', 'grey')]);
+            $i = 0;
+            foreach ([[60, 0], [60, 2], [60, 3], [61, 0], [61, 1], [61, 2], [61, 3]] as [$busbar, $feed]) {
+                $c->append('wires', B::wire(80 + $i, B::cableWireEnd(11), B::busbarEnd($busbar, $feed)));
+                ++$i;
+            }
+        });
+        yield 'L3N busbar wire on feed 1 as the start endpoint' => self::mutatedCase(static function (Doc $c): void {
+            self::withBusbar($c, 'L3N');
+            $c->set('wires.0.start', B::busbarEnd(60, 1));
+            $c->set('wires.0.end', B::cableWireEnd(11));
+        });
+        yield 'grey on every colour field' => self::mutatedCase(static function (Doc $c): void {
+            $c->set('inputCables.0.wires.0.colour', 'grey');
+            $c->set('outputCables.0.wires.0.colour', 'grey');
+            $c->set('rails.0.terminalBlocks.0.colour', 'grey');
+            $c->set('wires.0.colour', 'grey');
+            self::withBusbar($c, 'L3');
+            $c->set('rails.0.busbars.0.colour', 'grey');
+        });
         yield 'row block wired on both contact sides' => self::mutatedCase(static function (Doc $c): void {
             $c->append('terminalRow', B::rowBlock(50, 0, 4));
             $c->append('wires', B::wire(51, B::cableWireEnd(11), B::terminalEnd(50, 0, 'top')));
@@ -817,6 +1034,36 @@ final class PanelContentCases
         yield 'wire from a busbar feed to a covered input' => self::mutatedCase(static function (Doc $c): void {
             self::withBusbar($c);
             $c->append('wires', B::wire(44, B::busbarEnd(60, 0), B::poleEnd(34, 0, 'input')));
+        });
+        yield 'every new device style with coil wires' => self::mutatedCase(static function (Doc $c): void {
+            $c->set('railWidthModules', 30);
+            $c->append('rails.0.elements', B::element(51, 8, 2, 2, true, 'F1', '', 'rcbo'));
+            $c->append('rails.0.elements', B::element(52, 10, 2, 8, false, 'QS', '', 'switch'));
+            $c->append('rails.0.elements', B::element(53, 12, 1, 3, true, 'K1', '', 'contactor'));
+            $c->append('rails.0.elements', B::element(54, 13, 2, 7, false, 'K2', '', 'impulseRelay'));
+            $c->append('wires', B::wire(150, B::cableWireEnd(11), B::coilEnd(53, 0)));
+            $c->append('wires', B::wire(151, B::coilEnd(53, 1), B::cableWireEnd(12)));
+            $c->append('wires', B::wire(152, B::cableWireEnd(11), B::coilEnd(54, 0)));
+            $c->append('wires', B::wire(153, B::coilEnd(54, 1), B::cableWireEnd(12)));
+            $c->append('wires', B::wire(154, B::cableWireEnd(13), B::poleEnd(53, 2, 'input')));
+        });
+        yield 'every accessory with wires on all its terminals' => self::mutatedCase(static function (Doc $c): void {
+            $c->set('railWidthModules', 30);
+            $c->append('rails.0.elements', B::accessory(51, 8, 2, 'spd', 1));
+            $c->append('rails.0.elements', B::accessory(52, 10, 4, 'spd', 3));
+            $c->append('rails.0.elements', B::accessory(53, 14, 3, 'socket', null));
+            $c->append('rails.0.elements', B::accessory(54, 17, 1, 'lamp', 1));
+            $c->append('rails.0.elements', B::accessory(55, 18, 1, 'lamp', 3));
+            $terminals = [
+                [51, 0, 'input'], [51, 3, 'input'], [51, 4, 'output'],
+                [52, 0, 'input'], [52, 1, 'input'], [52, 2, 'input'], [52, 3, 'input'], [52, 4, 'output'],
+                [53, 0, 'input'], [53, 3, 'input'], [53, 4, 'input'],
+                [54, 0, 'input'], [54, 3, 'input'],
+                [55, 0, 'input'], [55, 1, 'input'], [55, 2, 'input'], [55, 3, 'input'],
+            ];
+            foreach ($terminals as $i => [$element, $role, $side]) {
+                $c->append('wires', B::wire(100 + $i, B::cableWireEnd(11), B::accessoryEnd($element, $role, $side)));
+            }
         });
         yield 'text limits' => self::mutatedCase(static function (Doc $c): void {
             $c->set('rails.0.elements.0.label', str_repeat('щ', 16));

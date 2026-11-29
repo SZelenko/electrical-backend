@@ -56,7 +56,7 @@ final class GetPanelTest extends PanelApiTestCase
 
         $get = $this->panelBody($this->panelApi('GET', '/panels/' . $panel['id'], $user));
 
-        self::assertEquals(self::stripJsonLd(self::sortedByOffset($payload)), self::stripJsonLd($get['content']));
+        self::assertEquals(self::stripJsonLd(self::sortedByOffset(self::withAtsPhases($payload))), self::stripJsonLd($get['content']));
     }
 
     /** @return iterable<string, array{Content}> */
@@ -269,6 +269,28 @@ final class GetPanelTest extends PanelApiTestCase
             usort($rail['elements'], static fn(array $a, array $b): int => $a['offsetModules'] <=> $b['offsetModules']);
             usort($rail['terminalBlocks'], static fn(array $a, array $b): int => $a['offsetModules'] <=> $b['offsetModules']);
         }
+
+        return $content;
+    }
+
+    /**
+     * Responses always carry `phases` of an ATS (1 when the request omitted it or sent null).
+     *
+     * @param Content $content
+     *
+     * @return Content
+     */
+    private static function withAtsPhases(array $content): array
+    {
+        foreach ($content['rails'] as &$rail) {
+            foreach ($rail['elements'] as &$element) {
+                if ('ats' === $element['kind']) {
+                    $element['phases'] ??= 1;
+                }
+            }
+            unset($element);
+        }
+        unset($rail);
 
         return $content;
     }
