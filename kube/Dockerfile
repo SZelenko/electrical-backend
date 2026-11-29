@@ -70,6 +70,10 @@ RUN composer install --no-dev --no-interaction --no-progress --optimize-autoload
     && bin/console cache:warmup \
     && composer clear-cache
 
+# Short git commit of the build, shown by GET /api/v1/version. Last, so it does not invalidate the layers above.
+ARG APP_COMMIT=
+ENV APP_COMMIT=$APP_COMMIT
+
 # ---------- nginx: static files + FastCGI proxy to the php-fpm container ----------
 FROM nginx:1.27-alpine AS nginx
 

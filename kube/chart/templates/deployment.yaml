@@ -33,6 +33,9 @@ spec:
                         mountPath: /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini
                         subPath: xdebug.ini
                       {{- end }}
+                      - name: php-hardening
+                        mountPath: /usr/local/etc/php/conf.d/40-hardening.ini
+                        subPath: hardening.ini
 
                 - name: nginx
                   image: nginx:1.27-alpine
@@ -67,6 +70,12 @@ spec:
                   configMap:
                       name: {{.Values.serviceName}}-php-config
                 {{- end }}
+                - name: php-hardening
+                  configMap:
+                      name: {{.Values.serviceName}}-php-config
+                      items:
+                          - key: hardening.ini
+                            path: hardening.ini
                 - name: nginx-conf
                   configMap:
                       name: {{.Values.serviceName}}-nginx-config

@@ -8,6 +8,7 @@ data:
             listen 80;
             root /var/www/app/public;
             charset utf-8;
+            server_tokens off;
             client_max_body_size 6m;
 
             location ~* ^/(bundles|media|styles|css|js|img|images) {
@@ -28,6 +29,7 @@ data:
                     fastcgi_param SCRIPT_FILENAME $document_root/index.php;
                     fastcgi_param DOCUMENT_ROOT $document_root;
                     fastcgi_param REQUEST_URI $request_uri;
+                    fastcgi_hide_header X-Powered-By;
             }
 
             location ~ /\. {
@@ -48,3 +50,5 @@ data:
         xdebug.client_port={{.Values.xdebugPort}}
         xdebug.start_with_request=yes
         xdebug.idekey={{.Values.xdebugIdeKey}}
+    hardening.ini: |
+        expose_php = Off

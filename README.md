@@ -31,7 +31,12 @@ docker push localhost:32000/electrical-api:latest
 ```
 Build context is the `backend/` root. Push to `localhost:32000` (it is in Docker's `insecure-registries`;
 `127.0.0.1:32000` is rejected as HTTPS-only on this machine).
-The `prod` and `nginx` Dockerfile targets (code and vendor baked in) are not used locally.
+The `prod` and `nginx` Dockerfile targets (code and vendor baked in) are not used locally. The `prod` target takes the
+short commit of the build, which `GET /api/v1/version` returns (`commit` is `null` when the arg is omitted, as in dev):
+```shell
+docker build -f kube/Dockerfile --target prod --build-arg APP_COMMIT=$(git rev-parse --short HEAD) -t electrical-api:prod .
+```
+Run from the `backend/` root (the `git` repository of the backend).
 
 ### 2. Prepare values
 ```shell
@@ -127,3 +132,7 @@ helm uninstall electrical-api                              # remove
 None. `doctrine/orm` 3.8 with `doctrine/dbal` 4.6 and `doctrine-bundle` 3.4 works on Symfony 7.4: `schema:update --dump-sql`
 and `migrations:diff` were checked against a throw-away entity. (The CV project pins `doctrine/orm` 3.6.7 for a DBAL 4.4 /
 doctrine-bridge 8.0 problem; it does not apply here.)
+
+## License
+
+Licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). Noncommercial use is allowed under that license. Commercial use requires the author's written permission (contact via the GitHub profile https://github.com/SZelenko).
