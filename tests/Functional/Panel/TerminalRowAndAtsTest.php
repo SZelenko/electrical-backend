@@ -120,15 +120,15 @@ final class TerminalRowAndAtsTest extends PanelApiTestCase
 
         self::assertSame(
             [null, 'top'],
-            array_values($this->connection()->fetchAssociative('SELECT start_contact_side, end_contact_side FROM panel_wire WHERE id = ?', [B::uuid(40)]) ?: []),
+            $this->connection()->fetchNumeric("SELECT params->'start'->>'contactSide', params->'end'->>'contactSide' FROM panel_wire WHERE id = ?", [B::uuid(40)]),
         );
         self::assertSame(
             ['bottom', null],
-            array_values($this->connection()->fetchAssociative('SELECT start_contact_side, end_contact_side FROM panel_wire WHERE id = ?', [B::uuid(41)]) ?: []),
+            $this->connection()->fetchNumeric("SELECT params->'start'->>'contactSide', params->'end'->>'contactSide' FROM panel_wire WHERE id = ?", [B::uuid(41)]),
         );
         self::assertSame(
             [null, 'right'],
-            array_values($this->connection()->fetchAssociative('SELECT start_contact_side, end_contact_side FROM panel_wire WHERE id = ?', [B::uuid(42)]) ?: []),
+            $this->connection()->fetchNumeric("SELECT params->'start'->>'contactSide', params->'end'->>'contactSide' FROM panel_wire WHERE id = ?", [B::uuid(42)]),
         );
     }
 

@@ -11,7 +11,6 @@ use App\Entity\Panel\DinRail;
 use App\Entity\Panel\Element;
 use App\Entity\Panel\ElementPole;
 use App\Entity\Panel\PanelWire;
-use App\Entity\Panel\PanelWireBend;
 use App\Entity\Panel\TerminalBlock;
 
 /** The child rows of one panel as flat typed lists (the root holds no child collections). */
@@ -26,7 +25,6 @@ final readonly class PanelTree
      * @param list<TerminalBlock>  $terminalBlocks
      * @param list<Busbar>         $busbars
      * @param list<PanelWire>      $wires
-     * @param list<PanelWireBend>  $bends
      */
     public function __construct(
         public array $cables,
@@ -37,7 +35,6 @@ final readonly class PanelTree
         public array $terminalBlocks,
         public array $busbars,
         public array $wires,
-        public array $bends,
     ) {}
 
     /** @return list<object> every row, parents before children */
@@ -52,7 +49,6 @@ final readonly class PanelTree
             ...$this->terminalBlocks,
             ...$this->busbars,
             ...$this->wires,
-            ...$this->bends,
         ];
     }
 }

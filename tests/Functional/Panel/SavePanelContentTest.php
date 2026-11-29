@@ -40,7 +40,7 @@ final class SavePanelContentTest extends PanelApiTestCase
         self::assertSame(1, $this->countRows('din_rail', $panel['id']));
         self::assertSame(3, $this->countRows('panel_wire', $panel['id']));
         self::assertSame(2, $this->sqlInt('SELECT COUNT(*) FROM element_pole p JOIN element e ON e.id = p.element_id JOIN din_rail r ON r.id = e.rail_id WHERE r.panel_id = ?', [$panel['id']]));
-        self::assertSame(2, $this->sqlInt('SELECT COUNT(*) FROM panel_wire_bend b JOIN panel_wire w ON w.id = b.wire_id WHERE w.panel_id = ?', [$panel['id']]));
+        self::assertSame(2, $this->bendCount($panel['id']));
         // The same content comes from GET.
         $get = $this->panelBody($this->panelApi('GET', '/panels/' . $panel['id'], $user));
         self::assertSame(2, $get['version']);
@@ -62,7 +62,7 @@ final class SavePanelContentTest extends PanelApiTestCase
         self::assertSame(0, $this->countRows('panel_wire', $panel['id']));
         self::assertSame(0, $this->sqlInt('SELECT COUNT(*) FROM element'));
         self::assertSame(0, $this->sqlInt('SELECT COUNT(*) FROM terminal_block'));
-        self::assertSame(0, $this->sqlInt('SELECT COUNT(*) FROM panel_wire_bend'));
+        self::assertSame(0, $this->bendCount());
         self::assertSame(1, $this->sqlInt('SELECT COUNT(*) FROM cable_wire'));
     }
 

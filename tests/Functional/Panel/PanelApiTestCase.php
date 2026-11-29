@@ -146,6 +146,18 @@ abstract class PanelApiTestCase extends AuthApiTestCase
         return (int) $value;
     }
 
+    /** Total number of stored wire bends of a panel (all panels when null): the sum of the `bends` array lengths. */
+    protected function bendCount(?string $panelId = null): int
+    {
+        $sql = "SELECT COALESCE(SUM(jsonb_array_length(params->'bends')), 0) FROM panel_wire";
+        $value = null === $panelId
+            ? $this->connection()->fetchOne($sql)
+            : $this->connection()->fetchOne($sql . ' WHERE panel_id = ?', [$panelId]);
+        self::assertIsNumeric($value);
+
+        return (int) $value;
+    }
+
     /**
      * Asserts a panel problem (409 catalogue) and returns the body.
      *

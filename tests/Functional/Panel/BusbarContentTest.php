@@ -72,7 +72,7 @@ final class BusbarContentTest extends PanelApiTestCase
         self::assertSame(1, $this->busbarRows($panel['id']));
         self::assertSame(
             [B::uuid(60), 0, null, null],
-            $this->connection()->fetchNumeric('SELECT end_busbar_id, end_busbar_feed_index, start_busbar_id, start_busbar_feed_index FROM panel_wire WHERE id = ?', [B::uuid(40)]),
+            $this->connection()->fetchNumeric("SELECT params->'end'->>'busbarId', (params->'end'->>'feedIndex')::int, params->'start'->>'busbarId', (params->'start'->>'feedIndex')::int FROM panel_wire WHERE id = ?", [B::uuid(40)]),
         );
         self::assertSame('LN', $this->connection()->fetchOne('SELECT type FROM busbar WHERE id = ?', [B::uuid(60)]));
         self::assertSame(2, $this->sqlInt('SELECT device_count FROM busbar WHERE id = ?', [B::uuid(60)]));
@@ -503,7 +503,7 @@ final class BusbarContentTest extends PanelApiTestCase
         self::assertSame(2, $this->busbarRows($panel['id']));
         self::assertSame(
             [B::uuid(80), 1],
-            $this->connection()->fetchNumeric('SELECT end_busbar_id, end_busbar_feed_index FROM panel_wire WHERE id = ?', [B::uuid(42)]),
+            $this->connection()->fetchNumeric("SELECT params->'end'->>'busbarId', (params->'end'->>'feedIndex')::int FROM panel_wire WHERE id = ?", [B::uuid(42)]),
         );
     }
 

@@ -12,7 +12,6 @@ use App\Entity\Panel\Element;
 use App\Entity\Panel\ElementPole;
 use App\Entity\Panel\Panel;
 use App\Entity\Panel\PanelWire;
-use App\Entity\Panel\PanelWireBend;
 use App\Entity\Panel\TerminalBlock;
 use App\Entity\User;
 use App\Panel\PanelState;
@@ -135,10 +134,8 @@ class PanelRepository extends ServiceEntityRepository
         $busbars = $select(\sprintf('SELECT b FROM %s b JOIN b.firstElement e JOIN e.rail r WHERE r.panel = :panel', Busbar::class));
         /** @var list<PanelWire> $wires */
         $wires = $select(\sprintf('SELECT w FROM %s w WHERE w.panel = :panel', PanelWire::class));
-        /** @var list<PanelWireBend> $bends */
-        $bends = $select(\sprintf('SELECT b FROM %s b JOIN b.wire w WHERE w.panel = :panel', PanelWireBend::class));
 
-        return new PanelTree($cables, $cableWires, $rails, $elements, $poles, $blocks, $busbars, $wires, $bends);
+        return new PanelTree($cables, $cableWires, $rails, $elements, $poles, $blocks, $busbars, $wires);
     }
 
     /**
@@ -160,7 +157,6 @@ class PanelRepository extends ServiceEntityRepository
         $identityMap = $uow->getIdentityMap();
         foreach (
             [
-                PanelWireBend::class,
                 PanelWire::class,
                 ElementPole::class,
                 Busbar::class,

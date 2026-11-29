@@ -7,10 +7,10 @@ namespace App\Panel;
 use App\Entity\Panel\Cable;
 use App\Entity\Panel\ContactSide;
 use App\Entity\Panel\DinRail;
-use App\Entity\Panel\Panel;
 use App\Entity\Panel\ElementKind;
 use App\Entity\Panel\EndpointKind;
-use App\Entity\Panel\PanelWireBend;
+use App\Entity\Panel\Panel;
+use App\Entity\Panel\PanelWire;
 use App\Entity\Panel\TerminalSide;
 use App\Panel\Content\BusbarDto;
 use App\Panel\Content\CableWireDto;
@@ -36,7 +36,7 @@ final readonly class PanelContentValidator
     public const int MAX_OUTPUT_CABLES = 100;
     public const int MAX_RAILS = 8;
     public const int MAX_WIRES = 5000;
-    public const int MAX_BENDS_PER_WIRE = 50;
+    public const int MAX_BENDS_PER_WIRE = PanelWire::MAX_BENDS;
     public const int MAX_TOTAL_BENDS = 20000;
     public const int MAX_CABLE_WIRES = 4;
     public const int MAX_POLES_PER_MODULE = 4;
@@ -570,8 +570,8 @@ final readonly class PanelContentValidator
             $run->add("$path.bends", 'bends.too_many_per_wire', \sprintf('At most %d bends per wire are allowed.', self::MAX_BENDS_PER_WIRE), ['max' => self::MAX_BENDS_PER_WIRE], $wire->id);
         }
         foreach ($wire->bends as $k => $bend) {
-            $run->decimalRange($bend->x, 0.0, false, PanelWireBend::MAX_COORDINATE_MM, PanelWireBend::SCALE, "$path.bends[$k].x", $wire->id);
-            $run->decimalRange($bend->y, 0.0, false, PanelWireBend::MAX_COORDINATE_MM, PanelWireBend::SCALE, "$path.bends[$k].y", $wire->id);
+            $run->decimalRange($bend->x, 0.0, false, PanelWire::BEND_MAX_COORDINATE_MM, PanelWire::BEND_SCALE, "$path.bends[$k].x", $wire->id);
+            $run->decimalRange($bend->y, 0.0, false, PanelWire::BEND_MAX_COORDINATE_MM, PanelWire::BEND_SCALE, "$path.bends[$k].y", $wire->id);
         }
 
         return \count($wire->bends);

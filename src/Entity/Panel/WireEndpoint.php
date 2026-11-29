@@ -5,66 +5,161 @@ declare(strict_types=1);
 namespace App\Entity\Panel;
 
 /**
- * Value object: one end of a panel wire. Exactly one of four shapes: a terminal of an element
- * pole (element + pole index + logical side), a terminal of a terminal-block bar (block + index + contact side),
- * a wire of an input/output cable or a feed of a busbar (busbar + feed index).
+ * Value object: one end of a panel wire, referenced by ids (no entity relations). Exactly one of four shapes:
+ * a pole terminal (element id + pole index + logical side), a terminal-block contact (block id + index + contact side),
+ * a wire of an input/output cable (cable wire id) or a busbar feed (busbar id + feed index).
+ *
+ * Stored inside `panel_wire.params` via {@see toArray()} / {@see fromArray()}.
  */
 final readonly class WireEndpoint
 {
     private function __construct(
-        public ?Element $element,
-        public ?int $poleIndex,
-        public ?TerminalSide $side,
-        public ?TerminalBlock $terminalBlock,
-        public ?int $terminalIndex,
-        public ?CableWire $cableWire,
-        public ?ContactSide $contactSide,
-        public ?Busbar $busbar = null,
-        public ?int $busbarFeedIndex = null,
+        public EndpointKind $kind,
+        public ?string $elementId = null,
+        public ?int $poleIndex = null,
+        public ?TerminalSide $side = null,
+        public ?string $terminalBlockId = null,
+        public ?int $terminalIndex = null,
+        public ?ContactSide $contactSide = null,
+        public ?string $cableWireId = null,
+        public ?string $busbarId = null,
+        public ?int $feedIndex = null,
     ) {}
 
-    public static function pole(Element $element, int $poleIndex, TerminalSide $side): self
+    public static function pole(string $elementId, int $poleIndex, TerminalSide $side): self
     {
-        return new self($element, $poleIndex, $side, null, null, null, null);
+        return new self(EndpointKind::Pole, elementId: $elementId, poleIndex: $poleIndex, side: $side);
     }
 
-    public static function terminal(TerminalBlock $block, int $terminalIndex, ContactSide $contactSide): self
+    public static function terminal(string $terminalBlockId, int $terminalIndex, ContactSide $contactSide): self
     {
-        return new self(null, null, null, $block, $terminalIndex, null, $contactSide);
+        return new self(
+            EndpointKind::Terminal,
+            terminalBlockId: $terminalBlockId,
+            terminalIndex: $terminalIndex,
+            contactSide: $contactSide,
+        );
     }
 
-    public static function cableWire(CableWire $wire): self
+    public static function cableWire(string $cableWireId): self
     {
-        return new self(null, null, null, null, null, $wire, null);
+        return new self(EndpointKind::CableWire, cableWireId: $cableWireId);
     }
 
-    public static function busbar(Busbar $busbar, int $feedIndex): self
+    public static function busbar(string $busbarId, int $feedIndex): self
     {
-        return new self(null, null, null, null, null, null, null, $busbar, $feedIndex);
+        return new self(EndpointKind::Busbar, busbarId: $busbarId, feedIndex: $feedIndex);
     }
 
-    /** Rebuilds the value object from the mapped columns of a stored wire end. */
-    public static function fromColumns(
-        ?Element $element,
-        ?int $poleIndex,
-        ?TerminalSide $side,
-        ?TerminalBlock $terminalBlock,
-        ?int $terminalIndex,
-        ?CableWire $cableWire,
-        ?ContactSide $contactSide,
-        ?Busbar $busbar = null,
-        ?int $busbarFeedIndex = null,
-    ): self {
-        return new self($element, $poleIndex, $side, $terminalBlock, $terminalIndex, $cableWire, $contactSide, $busbar, $busbarFeedIndex);
-    }
-
-    public function kind(): EndpointKind
+    /**
+     * @return array<string, int|string> only the keys of this kind, all non-null
+     */
+    public function toArray(): array
     {
-        return match (true) {
-            null !== $this->element => EndpointKind::Pole,
-            null !== $this->terminalBlock => EndpointKind::Terminal,
-            null !== $this->busbar => EndpointKind::Busbar,
-            default => EndpointKind::CableWire,
+        return match ($this->kind) {
+            EndpointKind::Pole => [
+                'kind' => $this->kind->value,
+                'elementId' => self::need($this->elementId),
+                'poleIndex' => self::need($this->poleIndex),
+                'side' => self::need($this->side)->value,
+            ],
+            EndpointKind::Terminal => [
+                'kind' => $this->kind->value,
+                'terminalBlockId' => self::need($this->terminalBlockId),
+                'terminalIndex' => self::need($this->terminalIndex),
+                'contactSide' => self::need($this->contactSide)->value,
+            ],
+            EndpointKind::CableWire => [
+                'kind' => $this->kind->value,
+                'cableWireId' => self::need($this->cableWireId),
+            ],
+            EndpointKind::Busbar => [
+                'kind' => $this->kind->value,
+                'busbarId' => self::need($this->busbarId),
+                'feedIndex' => self::need($this->feedIndex),
+            ],
         };
+    }
+
+    /**
+     * Strict reader of the stored shape.
+     *
+     * @throws \LogicException on any corrupt shape (missing/extra key, wrong type, unknown enum value)
+     */
+    public static function fromArray(mixed $data): self
+    {
+        if (!\is_array($data) || !\is_string($data['kind'] ?? null)) {
+            throw new \LogicException('Corrupt wire endpoint: not an object with a kind.');
+        }
+        $kind = EndpointKind::tryFrom($data['kind'])
+            ?? throw new \LogicException('Corrupt wire endpoint: unknown kind.');
+
+        $expected = match ($kind) {
+            EndpointKind::Pole => ['kind', 'elementId', 'poleIndex', 'side'],
+            EndpointKind::Terminal => ['kind', 'terminalBlockId', 'terminalIndex', 'contactSide'],
+            EndpointKind::CableWire => ['kind', 'cableWireId'],
+            EndpointKind::Busbar => ['kind', 'busbarId', 'feedIndex'],
+        };
+        $keys = array_keys($data);
+        sort($keys);
+        $sorted = $expected;
+        sort($sorted);
+        if ($keys !== $sorted) {
+            throw new \LogicException(\sprintf(
+                'Corrupt wire endpoint: keys of a "%s" endpoint must be exactly %s.',
+                $kind->value,
+                implode(', ', $expected),
+            ));
+        }
+
+        return match ($kind) {
+            EndpointKind::Pole => self::pole(
+                self::string($data['elementId']),
+                self::int($data['poleIndex']),
+                self::enum(TerminalSide::class, $data['side']),
+            ),
+            EndpointKind::Terminal => self::terminal(
+                self::string($data['terminalBlockId']),
+                self::int($data['terminalIndex']),
+                self::enum(ContactSide::class, $data['contactSide']),
+            ),
+            EndpointKind::CableWire => self::cableWire(self::string($data['cableWireId'])),
+            EndpointKind::Busbar => self::busbar(self::string($data['busbarId']), self::int($data['feedIndex'])),
+        };
+    }
+
+    /**
+     * @template T
+     *
+     * @param T|null $value
+     *
+     * @return T
+     */
+    private static function need(mixed $value): mixed
+    {
+        return $value ?? throw new \LogicException('Wire endpoint is missing a field of its kind.');
+    }
+
+    /**
+     * @template T of \BackedEnum
+     *
+     * @param class-string<T> $enum
+     *
+     * @return T
+     */
+    private static function enum(string $enum, mixed $value): \BackedEnum
+    {
+        return (\is_string($value) ? $enum::tryFrom($value) : null)
+            ?? throw new \LogicException('Corrupt wire endpoint: unknown enum value.');
+    }
+
+    private static function string(mixed $value): string
+    {
+        return \is_string($value) ? $value : throw new \LogicException('Corrupt wire endpoint: string expected.');
+    }
+
+    private static function int(mixed $value): int
+    {
+        return \is_int($value) ? $value : throw new \LogicException('Corrupt wire endpoint: integer expected.');
     }
 }

@@ -119,11 +119,11 @@ final class ThreePhaseContentTest extends PanelApiTestCase
         self::assertSame(
             [8, 4],
             [
-                $this->sqlInt("SELECT COUNT(*) FROM panel_wire WHERE end_element_id = ? AND end_pole_side = 'input'", [B::uuid(33)]),
-                $this->sqlInt("SELECT COUNT(*) FROM panel_wire WHERE end_element_id = ? AND end_pole_side = 'output'", [B::uuid(33)]),
+                $this->sqlInt("SELECT COUNT(*) FROM panel_wire WHERE params->'end'->>'elementId' = ? AND params->'end'->>'side' = 'input'", [B::uuid(33)]),
+                $this->sqlInt("SELECT COUNT(*) FROM panel_wire WHERE params->'end'->>'elementId' = ? AND params->'end'->>'side' = 'output'", [B::uuid(33)]),
             ],
         );
-        self::assertSame(7, $this->sqlInt("SELECT MAX(end_pole_index) FROM panel_wire WHERE end_element_id = ? AND end_pole_side = 'input'", [B::uuid(33)]));
+        self::assertSame(7, $this->sqlInt("SELECT MAX((params->'end'->>'poleIndex')::int) FROM panel_wire WHERE params->'end'->>'elementId' = ? AND params->'end'->>'side' = 'input'", [B::uuid(33)]));
     }
 
     public function testOneAndThreePhaseAtsOnOneRailSuccess(): void
@@ -168,7 +168,7 @@ final class ThreePhaseContentTest extends PanelApiTestCase
             self::assertSame([], $body['shortCircuits'], 'Every feed is wired from the same cable wire.');
         }
         self::assertSame(['L3', 'L3N'], $this->connection()->fetchFirstColumn('SELECT type FROM busbar ORDER BY type'));
-        self::assertSame([0, 1, 2, 3], array_map(static fn(mixed $v): int => (int) (\is_scalar($v) ? $v : 0), $this->connection()->fetchFirstColumn('SELECT DISTINCT end_busbar_feed_index FROM panel_wire WHERE end_busbar_id IS NOT NULL ORDER BY 1')));
+        self::assertSame([0, 1, 2, 3], array_map(static fn(mixed $v): int => (int) (\is_scalar($v) ? $v : 0), $this->connection()->fetchFirstColumn("SELECT DISTINCT (params->'end'->>'feedIndex')::int FROM panel_wire WHERE params->'end'->>'kind' = 'busbar' ORDER BY 1")));
     }
 
     public function testBusbarTypeChangeBetweenL3AndL3nSuccess(): void
@@ -232,7 +232,7 @@ final class ThreePhaseContentTest extends PanelApiTestCase
             self::assertSame('grey', $content['wires'][0]['colour'], 'panel wire');
         }
         foreach (['panel_wire', 'cable_wire', 'terminal_block', 'busbar'] as $table) {
-            self::assertGreaterThanOrEqual(1, $this->sqlInt("SELECT COUNT(*) FROM $table WHERE colour = 'grey'"), $table);
+            self::assertGreaterThanOrEqual(1, $this->sqlInt("SELECT COUNT(*) FROM $table WHERE " . ('panel_wire' === $table ? "params->>'colour'" : 'colour') . " = 'grey'"), $table);
         }
     }
 
@@ -441,11 +441,9 @@ final class ThreePhaseContentTest extends PanelApiTestCase
         yield 'busbar type L2' => ["UPDATE busbar SET type = 'L2' WHERE id = ?", 'chk_busbar__type', 'busbar'];
         yield 'busbar type lower case' => ["UPDATE busbar SET type = 'l3' WHERE id = ?", 'chk_busbar__type', 'busbar'];
         yield 'busbar type LN3' => ["UPDATE busbar SET type = 'LN3' WHERE id = ?", 'chk_busbar__type', 'busbar'];
-        yield 'end feed index 4' => ['UPDATE panel_wire SET end_busbar_feed_index = 4 WHERE id = ?', 'chk_panel_wire__end_busbar', 'feedWire'];
-        yield 'end feed index -1' => ['UPDATE panel_wire SET end_busbar_feed_index = -1 WHERE id = ?', 'chk_panel_wire__end_busbar', 'feedWire'];
-        yield 'end feed index without busbar' => ['UPDATE panel_wire SET end_busbar_id = NULL WHERE id = ?', 'chk_panel_wire__end_busbar', 'feedWire'];
-        yield 'start feed index 4' => ["UPDATE panel_wire SET start_busbar_id = (SELECT id FROM busbar LIMIT 1), start_busbar_feed_index = 4, start_cable_wire_id = NULL WHERE id = ?", 'chk_panel_wire__', 'feedWire'];
-        yield 'panel wire colour gray' => ["UPDATE panel_wire SET colour = 'gray' WHERE id = ?", 'chk_panel_wire__colour', 'feedWire'];
+        yield 'wire without end' => ["UPDATE panel_wire SET params = params - 'end' WHERE id = ?", 'chk_panel_wire__params_shape', 'feedWire'];
+        yield 'wire with end not an object' => ["UPDATE panel_wire SET params = jsonb_set(params, '{end}', '4') WHERE id = ?", 'chk_panel_wire__params_shape', 'feedWire'];
+        yield 'wire with start not an object' => ["UPDATE panel_wire SET params = jsonb_set(params, '{start}', 'null') WHERE id = ?", 'chk_panel_wire__params_shape', 'feedWire'];
         yield 'cable wire colour gray' => ["UPDATE cable_wire SET colour = 'gray' WHERE id = ?", 'chk_cable_wire__colour', 'cableWire'];
         yield 'terminal block colour gray' => ["UPDATE terminal_block SET colour = 'gray' WHERE id = ?", 'chk_terminal_block__colour', 'block'];
         yield 'busbar colour gray' => ["UPDATE busbar SET colour = 'gray' WHERE id = ?", 'chk_busbar__colour', 'busbar'];
@@ -487,9 +485,9 @@ final class ThreePhaseContentTest extends PanelApiTestCase
             self::assertSame(1, $db->executeStatement('UPDATE busbar SET type = ? WHERE id = ?', [$type, B::uuid(61)]), $type);
         }
         foreach ([0, 1, 2, 3] as $feed) {
-            self::assertSame(1, $db->executeStatement('UPDATE panel_wire SET end_busbar_feed_index = ? WHERE id = ?', [$feed, B::uuid(80)]), "feed $feed");
+            self::assertSame(1, $db->executeStatement("UPDATE panel_wire SET params = jsonb_set(params, '{end,feedIndex}', to_jsonb(?::int)) WHERE id = ?", [$feed, B::uuid(80)]), "feed $feed");
         }
-        self::assertSame(1, $db->executeStatement("UPDATE panel_wire SET colour = 'grey' WHERE id = ?", [B::uuid(80)]));
+        self::assertSame(1, $db->executeStatement("UPDATE panel_wire SET params = jsonb_set(params, '{colour}', '\"grey\"') WHERE id = ?", [B::uuid(80)]));
         self::assertSame(1, $db->executeStatement("UPDATE cable_wire SET colour = 'grey' WHERE id = ?", [B::uuid(11)]));
         self::assertSame(1, $db->executeStatement("UPDATE terminal_block SET colour = 'grey' WHERE id = ?", [B::uuid(32)]));
         self::assertSame(1, $db->executeStatement("UPDATE busbar SET colour = 'grey' WHERE id = ?", [B::uuid(61)]));

@@ -128,11 +128,11 @@ final class CoilAndAccessoryContentTest extends PanelApiTestCase
         }
         self::assertSame(
             [B::uuid(53), 0, 'coil'],
-            array_values($this->connection()->fetchAssociative('SELECT end_element_id, end_pole_index, end_pole_side FROM panel_wire WHERE id = ?', [B::uuid(150)]) ?: []),
+            $this->endpointPole('end', B::uuid(150)),
         );
         self::assertSame(
             [B::uuid(54), 1, 'coil'],
-            array_values($this->connection()->fetchAssociative('SELECT start_element_id, start_pole_index, start_pole_side FROM panel_wire WHERE id = ?', [B::uuid(153)]) ?: []),
+            $this->endpointPole('start', B::uuid(153)),
         );
     }
 
@@ -186,7 +186,7 @@ final class CoilAndAccessoryContentTest extends PanelApiTestCase
         }
         self::assertSame(
             [B::uuid(52), 4, 'output'],
-            array_values($this->connection()->fetchAssociative('SELECT end_element_id, end_pole_index, end_pole_side FROM panel_wire WHERE id = ?', [B::uuid(107)]) ?: []),
+            $this->endpointPole('end', B::uuid(107)),
         );
     }
 
@@ -527,20 +527,37 @@ final class CoilAndAccessoryContentTest extends PanelApiTestCase
         foreach (['breaker', 'rcd', 'voltageRelay', 'rcbo', 'switch', 'contactor', 'impulseRelay'] as $style) {
             self::assertSame(1, $this->connection()->executeStatement('UPDATE element SET style = ? WHERE id = ?', [$style, B::uuid(31)]));
         }
-        self::assertSame(1, $this->connection()->executeStatement("UPDATE panel_wire SET end_pole_side = 'coil' WHERE id = ?", [B::uuid(150)]));
+        self::assertSame(1, $this->connection()->executeStatement("UPDATE panel_wire SET params = jsonb_set(params, '{end,side}', '\"coil\"') WHERE id = ?", [B::uuid(150)]));
     }
 
-    public function testDatabaseRejectsUnknownWirePoleSideError(): void
+    public function testDatabaseRejectsWireWithoutEndpointObjectError(): void
     {
         $user = $this->createVerifiedUser();
         $panel = $this->createPanel($user);
         $this->saveContent($user, $panel['id'], self::devices());
 
         try {
-            $this->connection()->executeStatement("UPDATE panel_wire SET end_pole_side = 'middle' WHERE id = ?", [B::uuid(150)]);
-            self::fail('chk_panel_wire__end_pole must reject an unknown side.');
+            $this->connection()->executeStatement("UPDATE panel_wire SET params = params - 'end' WHERE id = ?", [B::uuid(150)]);
+            self::fail('chk_panel_wire__params_shape must reject a wire without an end.');
         } catch (DriverException $e) {
-            self::assertStringContainsString('chk_panel_wire__end_pole', $e->getMessage());
+            self::assertStringContainsString('chk_panel_wire__params_shape', $e->getMessage());
         }
+    }
+
+    /** @return array{string|null, int|null, string|null} [elementId, poleIndex, side] of a wire end */
+    private function endpointPole(string $end, string $wireId): array
+    {
+        $row = $this->connection()->fetchNumeric(
+            "SELECT params->'$end'->>'elementId', (params->'$end'->>'poleIndex')::int, params->'$end'->>'side' FROM panel_wire WHERE id = ?",
+            [$wireId],
+        );
+        self::assertIsArray($row);
+        self::assertCount(3, $row);
+
+        return [
+            \is_string($row[0]) ? $row[0] : null,
+            \is_int($row[1]) ? $row[1] : null,
+            \is_string($row[2]) ? $row[2] : null,
+        ];
     }
 }

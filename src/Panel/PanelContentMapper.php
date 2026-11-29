@@ -15,7 +15,6 @@ use App\Entity\Panel\ElementKind;
 use App\Entity\Panel\EndpointKind;
 use App\Entity\Panel\Panel;
 use App\Entity\Panel\PanelWire;
-use App\Entity\Panel\PanelWireBend;
 use App\Entity\Panel\TerminalBlock;
 use App\Entity\Panel\TerminalRow;
 use App\Entity\Panel\WireEndpoint;
@@ -45,15 +44,13 @@ final readonly class PanelContentMapper
     {
         $cables = [];
         $cableWires = [];
-        /** @var array<string, CableWire> $wireById */
-        $wireById = [];
 
         foreach (self::values($content->inputCables) as $i => $dto) {
             $cable = Cable::input(Uuid::fromString($dto->id), $panel, $i, $dto->label, $dto->voltage, $dto->frequency, $dto->crossSection);
             $cables[] = $cable;
             foreach (self::values($dto->wires) as $j => $wireDto) {
                 $wire = new CableWire(Uuid::fromString($wireDto->id), $cable, $j, $wireDto->colour);
-                $cableWires[] = $wireById[$wireDto->id] = $wire;
+                $cableWires[] = $wire;
             }
         }
         foreach (self::values($content->outputCables) as $i => $dto) {
@@ -68,7 +65,7 @@ final readonly class PanelContentMapper
             $cables[] = $cable;
             foreach (self::values($dto->wires) as $j => $wireDto) {
                 $wire = new CableWire(Uuid::fromString($wireDto->id), $cable, $j, $wireDto->colour);
-                $cableWires[] = $wireById[$wireDto->id] = $wire;
+                $cableWires[] = $wire;
             }
         }
 
@@ -78,11 +75,7 @@ final readonly class PanelContentMapper
         $blocks = [];
         /** @var array<string, Element> $elementById */
         $elementById = [];
-        /** @var array<string, TerminalBlock> $blockById */
-        $blockById = [];
         $busbars = [];
-        /** @var array<string, Busbar> $busbarById */
-        $busbarById = [];
 
         foreach ([[TerminalRow::Top, $content->terminalRow], [TerminalRow::Bottom, $content->bottomTerminalRow]] as [$row, $rowDtos]) {
             foreach (self::values($rowDtos) as $dto) {
@@ -96,7 +89,7 @@ final readonly class PanelContentMapper
                     $dto->colour,
                     $dto->label,
                 );
-                $blocks[] = $blockById[$dto->id] = $block;
+                $blocks[] = $block;
             }
         }
 
@@ -154,10 +147,10 @@ final readonly class PanelContentMapper
                     $dto->colour,
                     $dto->label,
                 );
-                $blocks[] = $blockById[$dto->id] = $block;
+                $blocks[] = $block;
             }
             foreach (self::values($railDto->busbars) as $dto) {
-                $busbars[] = $busbarById[$dto->id] = new Busbar(
+                $busbars[] = new Busbar(
                     Uuid::fromString($dto->id),
                     $elementById[$dto->firstElementId],
                     $dto->type,
@@ -168,7 +161,6 @@ final readonly class PanelContentMapper
         }
 
         $wires = [];
-        $bends = [];
         foreach (self::values($content->wires) as $i => $dto) {
             $wire = new PanelWire(
                 Uuid::fromString($dto->id),
@@ -176,16 +168,17 @@ final readonly class PanelContentMapper
                 $i,
                 $dto->colour,
                 $dto->crossSection,
-                $this->resolve($dto->start, $elementById, $blockById, $wireById, $busbarById),
-                $this->resolve($dto->end, $elementById, $blockById, $wireById, $busbarById),
+                $this->toWireEndpoint($dto->start),
+                $this->toWireEndpoint($dto->end),
+                array_map(
+                    static fn(BendDto $bend): array => ['x' => $bend->x, 'y' => $bend->y],
+                    self::values($dto->bends),
+                ),
             );
             $wires[] = $wire;
-            foreach (self::values($dto->bends) as $k => $bend) {
-                $bends[] = new PanelWireBend($wire, $k, $bend->x, $bend->y);
-            }
         }
 
-        return new PanelTree($cables, $cableWires, $rails, $elements, $poles, $blocks, $busbars, $wires, $bends);
+        return new PanelTree($cables, $cableWires, $rails, $elements, $poles, $blocks, $busbars, $wires);
     }
 
     public function toContent(PanelTree $tree, Panel $panel): PanelContent
@@ -310,14 +303,6 @@ final readonly class PanelContentMapper
             );
         }
 
-        /** @var array<string, list<BendDto>> $bendsByWire */
-        $bendsByWire = [];
-        $bends = $tree->bends;
-        usort($bends, static fn(PanelWireBend $a, PanelWireBend $b): int => $a->position <=> $b->position);
-        foreach ($bends as $bend) {
-            $bendsByWire[$bend->wire->id->toRfc4122()][] = new BendDto((float) $bend->xMm, (float) $bend->yMm);
-        }
-
         $wires = $tree->wires;
         usort($wires, static fn(PanelWire $a, PanelWire $b): int => $a->position <=> $b->position);
         $wireDtos = [];
@@ -325,11 +310,14 @@ final readonly class PanelContentMapper
             $id = $wire->id->toRfc4122();
             $wireDtos[] = new WireDto(
                 $id,
-                $wire->colour,
-                $wire->crossSection,
-                $this->toEndpointDto($wire->start),
-                $this->toEndpointDto($wire->end),
-                $bendsByWire[$id] ?? [],
+                $wire->colour(),
+                $wire->crossSection(),
+                $this->toEndpointDto($wire->start()),
+                $this->toEndpointDto($wire->end()),
+                array_map(
+                    static fn(array $bend): BendDto => new BendDto($bend['x'], $bend['y']),
+                    $wire->bends(),
+                ),
             );
         }
 
@@ -347,55 +335,43 @@ final readonly class PanelContentMapper
         );
     }
 
-    /**
-     * @param array<string, Element>       $elements
-     * @param array<string, TerminalBlock> $blocks
-     * @param array<string, CableWire>     $cableWires
-     * @param array<string, Busbar>        $busbars
-     */
-    private function resolve(EndpointDto $dto, array $elements, array $blocks, array $cableWires, array $busbars): WireEndpoint
+    private function toWireEndpoint(EndpointDto $dto): WireEndpoint
     {
         return match ($dto->kind) {
             EndpointKind::Pole => WireEndpoint::pole(
-                $elements[(string) $dto->elementId],
-                (int) $dto->poleIndex,
+                $dto->elementId ?? throw new \LogicException('A pole endpoint without an element passed validation.'),
+                $dto->poleIndex ?? throw new \LogicException('A pole endpoint without a pole index passed validation.'),
                 $dto->side ?? throw new \LogicException('A pole endpoint without a side passed validation.'),
             ),
             EndpointKind::Terminal => WireEndpoint::terminal(
-                $blocks[(string) $dto->terminalBlockId],
-                (int) $dto->terminalIndex,
+                $dto->terminalBlockId ?? throw new \LogicException('A terminal endpoint without a block passed validation.'),
+                $dto->terminalIndex ?? throw new \LogicException('A terminal endpoint without an index passed validation.'),
                 $dto->contactSide ?? throw new \LogicException('A terminal endpoint without a contact side passed validation.'),
             ),
-            EndpointKind::CableWire => WireEndpoint::cableWire($cableWires[(string) $dto->cableWireId]),
-            EndpointKind::Busbar => WireEndpoint::busbar($busbars[(string) $dto->busbarId], (int) $dto->feedIndex),
+            EndpointKind::CableWire => WireEndpoint::cableWire(
+                $dto->cableWireId ?? throw new \LogicException('A cable-wire endpoint without an id passed validation.'),
+            ),
+            EndpointKind::Busbar => WireEndpoint::busbar(
+                $dto->busbarId ?? throw new \LogicException('A busbar endpoint without an id passed validation.'),
+                $dto->feedIndex ?? throw new \LogicException('A busbar endpoint without a feed index passed validation.'),
+            ),
         };
     }
 
     private function toEndpointDto(WireEndpoint $endpoint): EndpointDto
     {
-        return match ($endpoint->kind()) {
-            EndpointKind::Pole => new EndpointDto(
-                EndpointKind::Pole,
-                elementId: $endpoint->element?->id->toRfc4122(),
-                poleIndex: $endpoint->poleIndex,
-                side: $endpoint->side,
-            ),
-            EndpointKind::Terminal => new EndpointDto(
-                EndpointKind::Terminal,
-                terminalBlockId: $endpoint->terminalBlock?->id->toRfc4122(),
-                terminalIndex: $endpoint->terminalIndex,
-                contactSide: $endpoint->contactSide,
-            ),
-            EndpointKind::CableWire => new EndpointDto(
-                EndpointKind::CableWire,
-                cableWireId: $endpoint->cableWire?->id->toRfc4122(),
-            ),
-            EndpointKind::Busbar => new EndpointDto(
-                EndpointKind::Busbar,
-                busbarId: $endpoint->busbar?->id->toRfc4122(),
-                feedIndex: $endpoint->busbarFeedIndex,
-            ),
-        };
+        return new EndpointDto(
+            $endpoint->kind,
+            elementId: $endpoint->elementId,
+            poleIndex: $endpoint->poleIndex,
+            side: $endpoint->side,
+            terminalBlockId: $endpoint->terminalBlockId,
+            terminalIndex: $endpoint->terminalIndex,
+            cableWireId: $endpoint->cableWireId,
+            contactSide: $endpoint->contactSide,
+            busbarId: $endpoint->busbarId,
+            feedIndex: $endpoint->feedIndex,
+        );
     }
 
     /**
