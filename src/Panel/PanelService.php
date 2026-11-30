@@ -10,8 +10,10 @@ use App\Entity\Panel\Panel;
 use App\Entity\Panel\WireColour;
 use App\Entity\User;
 use App\Panel\Content\PanelContent;
+use App\Panel\Content\PanelContentIdRegenerator;
 use App\Repository\PanelRepository;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -26,6 +28,7 @@ use Symfony\Component\Uid\Uuid;
 final readonly class PanelService
 {
     private const string NAME_KEY_INDEX = 'uniq_panel__owner_name_key';
+    private const int MAX_IMPORT_NAME_ATTEMPTS = 1000;
 
     public function __construct(
         private EntityManagerInterface $em,
@@ -34,6 +37,7 @@ final readonly class PanelService
         private PanelContentValidator $validator,
         private PanelContentMapper $mapper,
         private ClockInterface $clock,
+        private PanelContentIdRegenerator $ids,
     ) {}
 
     public function create(User $owner, string $rawName): PanelDetails
@@ -57,6 +61,100 @@ final readonly class PanelService
 
             return $this->details($panel);
         });
+    }
+
+    /**
+     * Creates a NEW panel from an imported file: the name is normalised like on create (a name taken by an
+     * active panel gets ` $conflictSuffix`, then ` $conflictSuffix 2`, ... within the name length limit), the
+     * content is validated as on save (any violation: nothing is persisted), every content id is regenerated
+     * and the layout version is the content's (2). One transaction, one flush. The new panel starts at
+     * version 2 (created, then its content replaced), like a panel created and saved once.
+     *
+     * The owner row is locked for the transaction, so concurrent imports of the owner are serialised and
+     * the name chosen by freeName() cannot be taken by another import meanwhile (a retry is not possible:
+     * a failed flush closes the EntityManager). A concurrent create/rename can still win the name: 409.
+     */
+    public function import(User $owner, string $rawName, PanelContent $content, string $conflictSuffix): PanelDetails
+    {
+        $name = $this->names->normalize($rawName);
+        $this->validator->validate($content);
+        $content = $this->ids->regenerate($content);
+
+        return $this->transactional(function () use ($owner, $name, $content, $conflictSuffix): PanelDetails {
+            $this->em->lock($owner, LockMode::PESSIMISTIC_WRITE);
+            $now = $this->now();
+            $panel = new Panel($owner, $this->freeName($owner, $name, $conflictSuffix), $now);
+            $this->em->persist($panel);
+
+            $tree = $this->mapper->build($panel, $content);
+            foreach ($tree->all() as $row) {
+                $this->em->persist($row);
+            }
+            $panel->contentReplaced(
+                $now,
+                $content->railWidthModules,
+                $content->inputCableSide,
+                $content->outputCableSide,
+                $content->layoutVersion,
+            );
+            $this->em->flush();
+
+            return new PanelDetails($panel, $this->mapper->toContent($tree, $panel));
+        }, true);
+    }
+
+    /**
+     * The name itself, or the first of `name suffix`, `name suffix 2`, ... that no active panel of the owner
+     * has. All possibly colliding keys are loaded in one query (they share the prefix of the most truncated
+     * candidate); the free one is picked in PHP.
+     */
+    private function freeName(User $owner, PanelName $name, string $conflictSuffix): PanelName
+    {
+        $longestSuffix = ' ' . $conflictSuffix . ' ' . self::MAX_IMPORT_NAME_ATTEMPTS;
+        // one character less than the shortest base: case folding at the cut (final sigma) cannot break the prefix
+        $prefixLength = max(1, PanelNameNormalizer::MAX_LENGTH - mb_strlen($longestSuffix) - 1);
+        $taken = array_flip($this->panels->findActiveNameKeysStartingWith($owner, mb_substr($name->key, 0, $prefixLength)));
+
+        $candidate = $name;
+        for ($attempt = 1; isset($taken[$candidate->key]); ++$attempt) {
+            if ($attempt > self::MAX_IMPORT_NAME_ATTEMPTS) {
+                throw new PanelException(PanelError::NameConflict);
+            }
+            $suffix = ' ' . (1 === $attempt ? $conflictSuffix : $conflictSuffix . ' ' . $attempt);
+            $base = mb_substr($name->value, 0, PanelNameNormalizer::MAX_LENGTH - mb_strlen($suffix));
+            $base = (string) preg_replace('/[\p{Z}\s]+$/u', '', $base);
+            $candidate = $this->names->normalize($base . $suffix);
+        }
+
+        return $candidate;
+    }
+
+    /** The saved panel row (active or trashed) without its content; 404 when missing or foreign. */
+    public function getPanel(User $owner, Uuid $id): Panel
+    {
+        return $this->panels->findOne($owner, $id) ?? throw $this->notFound();
+    }
+
+    /**
+     * The ids of the owner's ACTIVE panels (trash excluded) on the given layout, oldest first.
+     *
+     * @return list<Uuid>
+     */
+    public function activePanelIds(User $owner, int $layoutVersion): array
+    {
+        return $this->panels->findActiveIdsOnLayout($owner, $layoutVersion);
+    }
+
+    /** The number of the owner's ACTIVE panels on a layout other than `$layoutVersion`. */
+    public function countActivePanelsNotOnLayout(User $owner, int $layoutVersion): int
+    {
+        return $this->panels->countActiveNotOnLayout($owner, $layoutVersion);
+    }
+
+    /** The content of a panel obtained from getPanel(). */
+    public function contentOf(Panel $panel): PanelContent
+    {
+        return $this->mapper->toContent($this->panels->loadTree($panel), $panel);
     }
 
     public function get(User $owner, Uuid $id): PanelDetails

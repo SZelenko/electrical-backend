@@ -89,13 +89,23 @@ so the volume is mounted at `/var/lib/postgresql`.
 
 ## Request body limit
 
-The request body limit is 6 MiB. nginx enforces it for every method, including chunked bodies, and is the point that answers oversized requests with `413` (`client_max_body_size 6m` in `kube/chart/templates/configmap.yaml` and `kube/nginx/default.conf.template`).
+The request body limit is 6 MiB for JSON, with one exception: `POST /api/v1/panels/import` accepts a ZIP (`application/zip`) of up to 50 MiB (JSON body on the same path stays at 6 MiB). nginx enforces the limit for every method, including chunked bodies, and is the point that answers oversized requests with `413`:
 
-PHP `post_max_size` / `upload_max_filesize` (6M, `kube/php/php-fpm.ini`) apply to POST bodies only. They do not guard PUT `/panels/{id}/content`; exceeding them yields an empty body, not a `413`.
+- `client_max_body_size 6m;` at server level (`kube/chart/templates/configmap.yaml` and `kube/nginx/default.conf.template`);
+- `location = /api/v1/panels/import` with `client_max_body_size 50m;` and `fastcgi_read_timeout 125s;` in the same two files (exact match, no other path is raised).
 
-`POST /panels/{id}/pdf` is additionally checked against `Content-Length` by `src/EventListener/Panel/PdfExportListener.php`.
+Timeouts are chained for the import: php-fpm `request_terminate_timeout 120s` (`kube/php/php-fpm-pool.conf`, pool-wide), nginx `fastcgi_read_timeout 125s` (import location only), Traefik `responseHeaderTimeout 130s` (`kube/chart/templates/traefik-limits.yaml`). Keep them in that order (PHP < nginx < Traefik).
+
+PHP `post_max_size` is 52M and `upload_max_filesize` 6M (`kube/php/php-fpm.ini`). PHP applies `post_max_size` to a raw `application/zip` body too (with 6M it logs `POST Content-Length ... exceeds the limit` at request startup), so it must cover the 50 MiB ZIP; `php://input` still returns the full body. They do not guard PUT `/panels/{id}/content`; exceeding them yields an empty body, not a `413`.
+
+`POST /panels/{id}/pdf` (6 MiB) and `POST /panels/import` (50 MiB for `application/zip`, 6 MiB otherwise) are additionally checked against `Content-Length` by `src/EventListener/Panel/PdfExportListener.php` (`413` `payload_too_large` before the body is read).
 
 The Traefik ingress sets no body limit: its buffering middleware broke empty-body responses (CORS preflight → 500).
+
+## PHP-FPM workers and exchange temp files
+
+- php-fpm pool (`kube/php/php-fpm-pool.conf`): `pm.max_children = 5` (the base image default, now explicit). The `php` container has no memory limit in the chart, so `pm.max_children × memory_limit (512M)` is not enforced by the cluster.
+- The panel import/export spools archives with `tempnam(sys_get_temp_dir(), …)`, i.e. under `/tmp`. The chart mounts an `emptyDir` with `sizeLimit: 1Gi` at `/tmp` in the `php` container (`kube/chart/templates/deployment.yaml`, volume `exchange-tmp`). Exceeding `sizeLimit` makes the kubelet evict the pod; it does not return a write error.
 
 ## One-time codes (`HASH_ONE_TIME_CODE`)
 

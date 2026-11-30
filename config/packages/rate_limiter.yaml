@@ -75,3 +75,13 @@ framework:
             lock_factory: lock.factory
             limit: 10
             interval: '1 minute'
+        panel_import_archive_user:
+            policy: sliding_window
+            lock_factory: lock.factory
+            limit: 3
+            interval: '10 minutes'
+        panel_export_all_user:
+            policy: sliding_window
+            lock_factory: lock.factory
+            limit: 5
+            interval: '1 minute'

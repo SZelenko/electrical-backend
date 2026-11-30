@@ -76,6 +76,58 @@ class PanelRepository extends ServiceEntityRepository
         return (int) $qb->getQuery()->getSingleScalarResult() > 0;
     }
 
+    /**
+     * The name keys of the owner's ACTIVE panels that start with `$prefix` (LIKE wildcards escaped), one query.
+     *
+     * @return list<string>
+     */
+    public function findActiveNameKeysStartingWith(User $owner, string $prefix): array
+    {
+        /** @var list<string> */
+        return $this->createQueryBuilder('p')
+            ->select('p.nameKey')
+            ->where('p.owner = :owner')
+            ->andWhere('p.deletedAt IS NULL')
+            ->andWhere("p.nameKey LIKE :prefix ESCAPE '\\'")
+            ->setParameter('owner', $owner)
+            ->setParameter('prefix', addcslashes($prefix, '\\%_') . '%')
+            ->getQuery()
+            ->getSingleColumnResult();
+    }
+
+    /** @return list<Uuid> ids of the owner's ACTIVE panels on the given layout, oldest first */
+    public function findActiveIdsOnLayout(User $owner, int $layoutVersion): array
+    {
+        /** @var list<Uuid|string> $ids */
+        $ids = $this->createQueryBuilder('p')
+            ->select('p.id')
+            ->where('p.owner = :owner')
+            ->andWhere('p.deletedAt IS NULL')
+            ->andWhere('p.layoutVersion = :layout')
+            ->orderBy('p.createdAt', 'ASC')
+            ->addOrderBy('p.id', 'ASC')
+            ->setParameter('owner', $owner)
+            ->setParameter('layout', $layoutVersion)
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        return array_map(static fn(Uuid|string $id): Uuid => $id instanceof Uuid ? $id : Uuid::fromString($id), $ids);
+    }
+
+    /** The number of the owner's ACTIVE panels on a layout other than `$layoutVersion`. */
+    public function countActiveNotOnLayout(User $owner, int $layoutVersion): int
+    {
+        return (int) $this->createQueryBuilder('p')
+            ->select('COUNT(p.id)')
+            ->where('p.owner = :owner')
+            ->andWhere('p.deletedAt IS NULL')
+            ->andWhere('p.layoutVersion <> :layout')
+            ->setParameter('owner', $owner)
+            ->setParameter('layout', $layoutVersion)
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
     /** @return list<PanelSummary> active panels by updatedAt desc, or trashed ones by deletedAt desc */
     public function findSummaries(User $owner, bool $trashed, int $offset, int $limit): array
     {

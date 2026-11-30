@@ -36,6 +36,8 @@ spec:
                       - name: php-hardening
                         mountPath: /usr/local/etc/php/conf.d/40-hardening.ini
                         subPath: hardening.ini
+                      - name: exchange-tmp
+                        mountPath: /tmp
 
                 - name: nginx
                   image: nginx:1.27-alpine
@@ -76,6 +78,9 @@ spec:
                       items:
                           - key: hardening.ini
                             path: hardening.ini
+                - name: exchange-tmp
+                  emptyDir:
+                      sizeLimit: 1Gi
                 - name: nginx-conf
                   configMap:
                       name: {{.Values.serviceName}}-nginx-config

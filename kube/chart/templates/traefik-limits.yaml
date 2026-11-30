@@ -4,4 +4,4 @@ metadata:
     name: {{.Values.serviceName}}
 spec:
     forwardingTimeouts:
-        responseHeaderTimeout: 70s
+        responseHeaderTimeout: 130s

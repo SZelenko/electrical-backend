@@ -7,6 +7,7 @@ namespace App\EventListener\Panel;
 use App\Panel\PanelError;
 use App\Panel\PanelException;
 use App\Panel\PanelValidationException;
+use App\Panel\ViolationView;
 use Doctrine\ORM\OptimisticLockException;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -50,19 +51,7 @@ final readonly class PanelProblemListener
 
     private function validation(PanelValidationException $exception): JsonResponse
     {
-        $violations = [];
-        foreach ($exception->violations as $violation) {
-            $item = [
-                'propertyPath' => $violation->propertyPath,
-                'code' => $violation->code,
-                'message' => $violation->message,
-                'parameters' => (object) $violation->parameters,
-            ];
-            if (null !== $violation->id) {
-                $item['id'] = $violation->id;
-            }
-            $violations[] = $item;
-        }
+        $violations = array_map(ViolationView::toArray(...), $exception->violations);
 
         return new JsonResponse(
             [

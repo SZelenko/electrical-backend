@@ -23,8 +23,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Violation::class)]
 final class ViolationCodesTest extends TestCase
 {
-    /** Codes the content validator never emits: name normalizer, constraint mapper, denormalizer, JSON objects where a list is required (ContentValidationTest), or the stored-vs-submitted layout version (PanelService, LayoutVersionAndLoadTest), or the PDF export (`pdf.*`: SvgSanitizer and PanelPdfExporter, see PdfViolationCodesTest and ExportPdfTest). */
+    /** Codes the content validator never emits: name normalizer, constraint mapper, denormalizer, JSON objects where a list is required (ContentValidationTest), or the stored-vs-submitted layout version (PanelService, LayoutVersionAndLoadTest), or the PDF export (`pdf.*`: SvgSanitizer and PanelPdfExporter, see PdfViolationCodesTest and ExportPdfTest), or the panel file exchange (`import.*`: PanelFileReader, `export.*`: PanelFileExporter / PanelFileWriter, see Unit/Panel/Exchange and Functional/Panel/Exchange). */
     private const array OUTSIDE_THE_VALIDATOR = [
+        'import.invalid_json', 'import.unsupported_version', 'import.newer_version', 'import.invalid_type', 'import.missing_property', 'import.unknown_property', 'import.invalid_number', 'import.invalid_value', 'export.layout_outdated', 'export.unrepresentable', 'export.nothing_to_export', 'import.invalid_archive', 'import.too_many_files', 'import.archive_too_large', 'import.empty_archive', 'import.name_conflict', 'import.not_processed',
         'layout_version.downgrade', 'pdf.layout_outdated', 'pdf.svg_invalid', 'pdf.svg_too_large', 'value.blank', 'value.required', 'value.invalid_type', 'value.invalid', 'value.too_short', 'value.not_a_list',
         'email.invalid', 'email.already_registered', 'password.too_weak',
         'name.invalid_encoding', 'name.blank', 'name.surrounding_whitespace', 'name.control_characters', 'name.too_long',

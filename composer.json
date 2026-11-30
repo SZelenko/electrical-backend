@@ -7,6 +7,7 @@
         "php": "~8.4.0",
         "ext-ctype": "*",
         "ext-iconv": "*",
+        "ext-zip": "*",
         "api-platform/doctrine-orm": "^5.0",
         "api-platform/symfony": "^5.0",
         "doctrine/doctrine-bundle": "^3.4",
