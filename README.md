@@ -135,4 +135,4 @@ doctrine-bridge 8.0 problem; it does not apply here.)
 
 ## License
 
-Licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). Noncommercial use is allowed under that license. Commercial use requires the author's written permission (contact via the GitHub profile https://github.com/SZelenko).
+Licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). Noncommercial use is allowed under that license. Commercial use requires the author's written permission (contact via the GitHub profile https://github.com/szelenko).
