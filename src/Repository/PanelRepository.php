@@ -234,4 +234,43 @@ class PanelRepository extends ServiceEntityRepository
             ->execute();
         $em->detach($panel);
     }
+
+    /**
+     * The ids of up to `$limit` of the owner's TRASHED panels, oldest deletion first (ids only, no entities are loaded).
+     *
+     * @return list<Uuid>
+     */
+    public function findTrashedIds(User $owner, int $limit): array
+    {
+        /** @var list<array{id: Uuid}> $rows */
+        $rows = $this->createQueryBuilder('p')
+            ->select('p.id')
+            ->where('p.owner = :owner')
+            ->andWhere('p.deletedAt IS NOT NULL')
+            ->orderBy('p.deletedAt', 'ASC')
+            ->addOrderBy('p.id', 'ASC')
+            ->setParameter('owner', $owner)
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+
+        return array_map(static fn(array $row): Uuid => $row['id'], $rows);
+    }
+
+    /**
+     * Hard-deletes those of the given panels that are still the owner's and still trashed (a panel restored
+     * meanwhile is kept); the database cascades to all content. One statement, so atomic. Returns the number deleted.
+     *
+     * @param non-empty-list<Uuid> $ids
+     */
+    public function deleteTrashedByIds(User $owner, array $ids): int
+    {
+        $deleted = $this->getEntityManager()
+            ->createQuery(\sprintf('DELETE FROM %s p WHERE p.owner = :owner AND p.deletedAt IS NOT NULL AND p.id IN (:ids)', Panel::class))
+            ->setParameter('owner', $owner)
+            ->setParameter('ids', array_map(static fn(Uuid $id): string => $id->toRfc4122(), $ids))
+            ->execute();
+
+        return \is_int($deleted) ? $deleted : 0;
+    }
 }

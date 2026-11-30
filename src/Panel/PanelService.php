@@ -23,12 +23,16 @@ use Symfony\Component\Uid\Uuid;
  * Application service of the panel use cases (transaction script per method; one flush each).
  * Every mutating use case loads the panel owner-scoped with a row lock (`FOR UPDATE`), so
  * concurrent writers are serialised and the explicit version check cannot race. A foreign or
- * missing panel is 404 before any other check.
+ * missing panel is 404 before any other check. Exceptions: copy() only reads its source panel (owner-scoped,
+ * active, no lock; the source is never changed) and locks nothing; emptyTrash() runs one autocommit DELETE
+ * per batch instead of one transaction.
  */
 final readonly class PanelService
 {
     private const string NAME_KEY_INDEX = 'uniq_panel__owner_name_key';
     private const int MAX_IMPORT_NAME_ATTEMPTS = 1000;
+    private const int TRASH_BATCH_SIZE = 100;
+    private const int TRASH_TIME_BUDGET_SECONDS = 20;
 
     public function __construct(
         private EntityManagerInterface $em,
@@ -101,6 +105,79 @@ final readonly class PanelService
 
             return new PanelDetails($panel, $this->mapper->toContent($tree, $panel));
         }, true);
+    }
+
+    /**
+     * "Save as": creates a NEW panel named `$rawName` from the editor's (possibly unsaved) content of the
+     * active source panel. Validation runs on the SUBMITTED content (so violation paths and ids refer to what
+     * the editor sent), then every content id is regenerated (ids are global keys; the editor's belong to the
+     * source panel). The name rule is the one of create(): taken by an active panel is a 409. One transaction,
+     * one flush; nothing is persisted on any error. The new panel starts at version 2 like an import.
+     */
+    public function copy(User $owner, Uuid $sourceId, string $rawName, PanelContent $content): PanelDetails
+    {
+        // A foreign, missing or trashed source is 404 before any other check (re-checked in the transaction).
+        $this->panels->findOne($owner, $sourceId, PanelState::Active) ?? throw $this->notFound();
+
+        $name = $this->names->normalize($rawName);
+        $this->validator->validate($content);
+        // A new panel is created on the current layout: a legacy (1) payload is a downgrade, as in saveContent().
+        if ($content->layoutVersion < Panel::LAYOUT_VERSION_CURRENT) {
+            throw new PanelValidationException([new Violation(
+                'content.layoutVersion',
+                'layout_version.downgrade',
+                \sprintf('The layout version cannot be lowered (stored: %d).', Panel::LAYOUT_VERSION_CURRENT),
+                ['current' => Panel::LAYOUT_VERSION_CURRENT],
+            )]);
+        }
+        $content = $this->ids->regenerate($content);
+
+        return $this->transactional(function () use ($owner, $sourceId, $name, $content): PanelDetails {
+            $this->panels->findOne($owner, $sourceId, PanelState::Active) ?? throw $this->notFound();
+            if ($this->panels->isNameKeyTaken($owner, $name->key)) {
+                throw new PanelException(PanelError::NameConflict);
+            }
+
+            $now = $this->now();
+            $panel = new Panel($owner, $name, $now);
+            $this->em->persist($panel);
+
+            $tree = $this->mapper->build($panel, $content);
+            foreach ($tree->all() as $row) {
+                $this->em->persist($row);
+            }
+            $panel->contentReplaced(
+                $now,
+                $content->railWidthModules,
+                $content->inputCableSide,
+                $content->outputCableSide,
+                $content->layoutVersion,
+            );
+            $this->em->flush();
+
+            return new PanelDetails($panel, $this->mapper->toContent($tree, $panel));
+        }, true);
+    }
+
+    /**
+     * Permanently deletes the owner's trashed panels, TRASH_BATCH_SIZE per statement (ids are selected, never
+     * entities, so memory stays flat). Each batch is its own atomic DELETE (the database cascades): no long
+     * transaction, and a failure midway leaves the remaining panels in the trash (the user repeats the call).
+     * A panel restored meanwhile is not deleted. Stops between batches once TRASH_TIME_BUDGET_SECONDS are used
+     * up (below the proxy timeout). `remaining` is true when trashed panels may be left (budget hit).
+     */
+    public function emptyTrash(User $owner): TrashEmptied
+    {
+        $deadline = hrtime(true) + self::TRASH_TIME_BUDGET_SECONDS * 1_000_000_000;
+        $deleted = 0;
+        while ([] !== ($ids = $this->panels->findTrashedIds($owner, self::TRASH_BATCH_SIZE))) {
+            if (hrtime(true) >= $deadline) {
+                return new TrashEmptied($deleted, true);
+            }
+            $deleted += $this->panels->deleteTrashedByIds($owner, $ids);
+        }
+
+        return new TrashEmptied($deleted, false);
     }
 
     /**

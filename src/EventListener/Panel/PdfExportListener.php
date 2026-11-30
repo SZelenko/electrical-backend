@@ -14,7 +14,7 @@ use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 
 /**
- * The HTTP edge of the large-body endpoints (PDF export and panel file import): refuses a body above the
+ * The HTTP edge of the large-body endpoints (PDF export, panel file import and save-as copy): refuses a body above the
  * 6 MiB cap (50 MiB for a ZIP import) (413 `payload_too_large`) before it is read, and renders PdfException as RFC 7807 (`type` plus
  * the stable `code` where the contract has one). The import processor throws PdfException(PayloadTooLarge)
  * for a body that exceeded the cap without a declared length.
@@ -23,7 +23,7 @@ final readonly class PdfExportListener
 {
     public const int MAX_BODY_BYTES = 6 * 1024 * 1024;
 
-    private const string PATH_PATTERN = '#^/api/v1/panels/(?:[0-9a-fA-F-]{36}/pdf|import)$#D';
+    private const string PATH_PATTERN = '#^/api/v1/panels/(?:[0-9a-fA-F-]{36}/(?:pdf|copy)|import)$#D';
 
     #[AsEventListener(event: 'kernel.request', priority: 8)]
     public function onRequest(RequestEvent $event): void

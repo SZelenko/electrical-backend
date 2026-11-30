@@ -24,7 +24,7 @@ final readonly class SavePanelContentProcessor implements ProcessorInterface
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): PanelResource
     {
         $owner = $this->request->owner();
-        // Runs after deserialisation (body size is bounded by nginx at 4 MB); it protects the DB work below.
+        // Runs after deserialisation (body size is bounded by nginx at 6 MiB); it protects the DB work below.
         $this->limiter->checkSave($owner);
 
         return $this->resources->create(

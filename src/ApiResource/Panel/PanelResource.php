@@ -19,8 +19,10 @@ use ApiPlatform\OpenApi\Model\RequestBody;
 use ApiPlatform\OpenApi\Model\Response as OpenApiResponse;
 use App\Panel\Content\PanelContent;
 use App\Panel\Content\ShortCircuitGroup;
+use App\State\Panel\CopyPanelProcessor;
 use App\State\Panel\CreatePanelProcessor;
 use App\State\Panel\DeletePermanentlyProcessor;
+use App\State\Panel\EmptyTrashProcessor;
 use App\State\Panel\ExportPanelArchiveProcessor;
 use App\State\Panel\ExportPanelFileProcessor;
 use App\State\Panel\ExportPanelPdfProcessor;
@@ -297,6 +299,34 @@ use App\State\Panel\SavePanelContentProcessor;
             ),
         ),
         new Post(
+            uriTemplate: '/panels/{id}/copy',
+            requirements: ['id' => PanelResource::ID_PATTERN],
+            status: 201,
+            inputFormats: ['json' => ['application/json'], 'jsonld' => ['application/ld+json']],
+            input: CopyPanelInput::class,
+            collectDenormalizationErrors: true,
+            read: false,
+            processor: CopyPanelProcessor::class,
+            openapi: new OpenApiOperation(
+                tags: ['Panels'],
+                summary: 'Save as: creates a NEW panel with the given name from the editor\'s current (possibly unsaved) content of an active panel.',
+                description: 'Body `{name, content}` (`content` as in `PUT /panels/{id}/content`, no `version`). The source panel must be an active panel of the caller (404 otherwise, also when trashed; checked before the body is validated). '
+                    . 'The name follows the create rules (`name.*` 422; taken by an active panel: 409 `panel_name_conflict`). The content is validated like a save (422, violation paths and ids refer to the SUBMITTED content); '
+                    . '`layoutVersion` must be the current one (2): a lower value is 422 `layout_version.downgrade` (a copy is a new panel on the current layout). Then every content id is regenerated (they are global keys). Nothing is persisted on any error. The source panel is not changed. Same rate limit as saving (429). '
+                    . '201 is the new panel (version 2, the submitted `layoutVersion`) with its content and short-circuit warnings.',
+                responses: [
+                    '201' => new OpenApiResponse('The new panel with its content and short-circuit warnings.'),
+                    '401' => new OpenApiResponse('Missing, expired or invalid token.'),
+                    '403' => new OpenApiResponse('Request origin or account not allowed.'),
+                    '404' => new OpenApiResponse('The source panel does not exist, belongs to someone else or is trashed.'),
+                    '409' => new OpenApiResponse('`panel_name_conflict`: the name is taken by an active panel (or by a concurrent request).'),
+                    '413' => new OpenApiResponse('`payload_too_large`: the request body is larger than 6 MiB.'),
+                    '422' => new OpenApiResponse('Validation failed (`ViolationProblem`): `name.*`, content violations (paths and ids of the submitted content), `layout_version.downgrade`; a body of the wrong shape or type is `value.invalid_type`.'),
+                    '429' => new OpenApiResponse('`rate_limited`; see `Retry-After`.'),
+                ],
+            ),
+        ),
+        new Post(
             uriTemplate: '/panels/{id}/pdf',
             requirements: ['id' => PanelResource::ID_PATTERN],
             status: 200,
@@ -364,6 +394,34 @@ use App\State\Panel\SavePanelContentProcessor;
             openapi: new OpenApiOperation(
                 tags: ['Panels'],
                 summary: 'Restores a trashed panel; 409 if its name is taken by an active panel.',
+            ),
+        ),
+        new Delete(
+            uriTemplate: '/panels/trash',
+            status: 200,
+            output: false,
+            read: false,
+            deserialize: false,
+            processor: EmptyTrashProcessor::class,
+            openapi: new OpenApiOperation(
+                tags: ['Panels'],
+                summary: 'Empties the trash: permanently deletes all of the caller\'s trashed panels.',
+                description: 'Active panels are untouched. An empty trash is not an error. Deleted in batches of 100 (each batch is atomic; a failure midway leaves the rest in the trash, repeat the call). A time budget of about 20 seconds stops between batches: `remaining: true` means trashed panels may be left, call again. Same rate limit as saving (429 with `Retry-After`).',
+                responses: [
+                    '200' => new OpenApiResponse(
+                        'The number of permanently deleted panels and whether more may remain.',
+                        new \ArrayObject(['application/json' => new MediaType(new \ArrayObject([
+                            'type' => 'object',
+                            'required' => ['deleted', 'remaining'],
+                            'properties' => [
+                                'deleted' => ['type' => 'integer', 'minimum' => 0],
+                                'remaining' => ['type' => 'boolean', 'description' => 'True when the time budget stopped the deletion and trashed panels may be left.'],
+                            ],
+                        ]))]),
+                    ),
+                    '401' => new OpenApiResponse('Missing, expired or invalid token.'),
+                    '429' => new OpenApiResponse('`rate_limited`; see `Retry-After`.'),
+                ],
             ),
         ),
         new Delete(
